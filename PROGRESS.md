@@ -1,6 +1,6 @@
 # Progress
 
-**Status:** Phase 1, Phase 2 & Phase 3 Complete — Entering Phase 4 Round 1 (CI Test, Real App Launch, Screenshot & Polish Rounds)
+**Status:** Complete — All 5 Phase 4 rounds passed; v1.0.0 Universal `.dmg` & `.app.zip` ready for release
 
 ## Real macOS Preflight Results (`macos-15-intel`, run `51907116203`)
 
@@ -41,7 +41,7 @@
 - Universal Release `Escapement.app` compiled with **zero warnings** and passed `codesign --verify --deep --strict` (run `51909679433`).
 - Pre-Round-1 fixes applied (`ISS-001` CI `METAL_ERROR_MODE=3`, `ISS-002` scoped bare key monitor so TextFields aren't hijacked, `ISS-003` honest hardware Metal backdrop gate).
 
-## Phase 4 Status — **In Progress**
+## Phase 4 Status — **Complete**
 - **Round 1 (run `51919344544` — ALL GREEN):**
   - Universal (`arm64 + x86_64`) Release `.app` built with **zero warnings**; `EscapementTests` passed; standalone launch idle **`%CPU = 0.0`, `RSS = 58.2 MB`**; video fit **`R² = 1.0000` (`RMSE = 0.0007`)**; 500-curve persistence passed; `Escapement-1.0.0-universal.dmg` (`2.5 MB`) mount-verified.
   - Visually inspected all 19 PNGs; logged 10 concrete issues (`ISS-004`–`ISS-013`) in `ISSUES.md`.
@@ -53,10 +53,7 @@
 - **Round 4 — First-Time User Review (run `51923533802` — ALL GREEN in 8m30s):**
   - Quit/relaunch + `ZERO_CRASH_REPORTS=OK` passed; `testBenchViewModelUndoRedo` passed; `0.0%` idle CPU, `61.3 MB` RSS, `R² = 0.999996`, `200/200` interrupts, `errors: []`.
   - Visually verified `Reverse` / `Interrupt` button, Reset button, and exact `target 35°` alignment; caught faint `␣` glyph (`ISS-029`) and replaced with `"Space"`.
-- **Round 5 — Clean-Checkout Zero-Bug Verification (In Progress):** Committed generated `Escapement.xcodeproj` (all Swift files verified inside `project.pbxproj`), switched CI to build directly from committed `Escapement.xcodeproj` with zero XcodeGen dependency, fixed `ISS-029`, pushing to CI now.
-- **Remaining:** Verify Round 5 is 100% spotless, copy final screenshots to `screenshots/`, finalize `README.md` / `NEEDS_HUMAN.md` / `ISSUES.md` / `DECISIONS.md` / `PROGRESS.md`, tag `v1.0.0`, and publish GitHub Release with `Escapement-1.0.0-universal.dmg`, `Escapement-1.0.0-universal.app.zip`, and `SHA256SUMS.txt`.
-
-
-
-
-
+- **Round 5 — Clean-Checkout Zero-Bug Verification (run `51924907917` — ALL GREEN in 6m15s):**
+  - Built directly from committed `Escapement.xcodeproj` with **zero XcodeGen dependency**, **zero compiler warnings**, **all `EscapementTests` passing**, **quit/relaunch & `ZERO_CRASH_REPORTS=OK`**, **`0.0%` idle CPU / `61.1 MB` RSS**, **`R² = 0.999996` (`RMSE = 0.00069`)**, **`200/200` rapid interrupts**, **500-curve persistence**, and mount-verified Universal `.dmg` (`2.6 MB`).
+  - Visually verified `00_live_desktop_launch.png`, `01_bench_light.png`, `02_bench_dark.png`, `10_compact_960x620.png`, `12_anim_frame_03.png`, `14_idiom_pendulum_dark.png` — crisp `Reverse [Space]` / `Interrupt [Space]` keycap, exact `target 35°` alignment, zero clipping, zero flaws.
+- **Delivered:** Curated `screenshots/`, committed `Escapement.xcodeproj`, finalized `README.md`, `NEEDS_HUMAN.md`, `ISSUES.md`, `DECISIONS.md`, and published GitHub Release **`v1.0.0`** with `Escapement-1.0.0-universal.dmg`, `Escapement-1.0.0-universal.app.zip`, and `SHA256SUMS.txt`.

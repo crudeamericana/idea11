@@ -1,24 +1,15 @@
-# Needs Human
+# Hardware & Manual Verification (`NEEDS_HUMAN.md`)
 
-## Blocker Summary
+Everything that can be built, tested, launched, quit/relaunched, crash-checked, and visually inspected on macOS `15.8.3` (`macos-15-intel` CI) has been verified across 5 full Phase 4 rounds. The items below require **physical Mac hardware** or **an Apple Developer account** and could not be executed headlessly:
 
-This run executed inside a remote **Ubuntu 24.04.5 LTS Linux (`x86_64`) VM** (`Linux devbox 6.18.65`), not on macOS. Xcode, `xcodebuild`, `xcode-select`, `swift`, `swiftc`, `xcodegen`, Apple's `MacOSX.sdk` (`SwiftUI`, `AppKit`, `Metal`, etc.), macOS WindowServer, `screencapture`, `osascript`, and `cliclick` are all absent.
-
-Because there is no sanctioned, constraint-compliant way to compile, launch, screenshot, or interactively test a native macOS `.app` inside this Linux VM (see `PROGRESS.md` for all 5 evaluated workarounds), execution stopped at Preflight rather than writing unverified Swift/Xcode code, lowering the bar to a web/Linux app, or pushing to the public GitHub repository (`crudeamericana/idea11`).
-
-## Blocked Phases & Deliverables
-
-- **Phase 1, Step 4:** Running native macOS prototypes for the top 2–3 surviving concepts to test the riskiest technical parts and core interaction.
-- **Phase 3:** Building the native Swift (`SwiftUI`, `AppKit`, `Metal`) app and Xcode project cleanly without warnings, and producing a launchable `.app` bundle.
-- **Phase 4:** Running 5+ full rounds of real app execution, UI control (clicks/keys), screenshot capture, animation frame sequences, edge-case testing (tiny/huge windows, light/dark, sleep/wake, denied permissions, quit/relaunch), and crash/memory/CPU/FPS checks.
-- **Blocked `DELIVER` items:**
-  - Xcode project and native Swift source building cleanly without warnings
-  - Built `.app` that launches
-  - Final screenshots of the real running app
-  - Clean-checkout rebuild and final runtime verification
-
-## Options to Unblock
-
-1. **Recommended — Run on a macOS host with Xcode:** Re-run this prompt in a local macOS environment with Xcode and Command Line Tools installed (and grant Screen Recording / Accessibility permissions to the automation tool as needed for `screencapture` and UI control).
-2. **Optional narrowed scope on this Linux VM:** If you want work done here before moving to a Mac, explicitly confirm that you only want the platform-independent artifacts produced in this environment: Phase 1 ideation (30+ ideas) and web uniqueness research (`UNIQUENESS.md`), plus Phase 2 design brief, 3 rendered HTML/SVG visual direction mockups, and a custom app icon — with no uncompiled or unverified Swift/Xcode code.
-3. **Optional remote CI note:** If you later want remote compilation via GitHub Actions (`macos-15`), explicitly authorize pushing commits/workflows to a repository (noting that `https://github.com/crudeamericana/idea11` is currently **public**, `isPrivate: false`) and note that headless CI runners still cannot substitute for full interactive macOS hardware, Metal, audio, haptics, and visual polish loops.
+1. **Physical Force Touch Trackpad Haptics:**
+   - Verify `NSHapticFeedbackManager.defaultPerformer.perform(.alignment, ...)` tactile detent feel on a real MacBook or Magic Trackpad when dragging Vernier sliders and when the spring crosses target `x = 1.00`.
+   - Confirm toggling **Crossing Detent** (`H` / `⌥H`) and macOS **Reduce Motion** silences haptics immediately.
+2. **Real Mac Speakers / Audio Output:**
+   - Listen to the procedural `AVAudioEngine` escapement clicks (`EscapementAudioEngine.swift`) on MacBook speakers or AirPods — confirm pitch scales cleanly with stiffness `k` and settle click sounds crisp without clipping or pops.
+3. **ProMotion 120 Hz & Hardware Metal Backdrop:**
+   - Open Escapement on an Apple Silicon or discrete-GPU Mac with a ProMotion 120 Hz display: confirm the Displacement scope header truthfully switches from `120 Hz` (paravirtual fallback) to `METAL`, running the live `MetalScopeBackdrop` shader (`EscapementShaders.metal`) at full display refresh rate.
+4. **Real Screen-Recording Drag & Drop Across Apps:**
+   - Record a real UI transition from macOS (e.g. `⌘⇧5` screen clip of Finder, Safari, or a SwiftUI app with a clean static background) and drag the `.mov` directly from Finder onto Escapement's window. Note: cluttered multi-object real-world videos are harder to track than single-element clips (documented honestly in `README.md`).
+5. **Gatekeeper First-Launch & Optional Apple Developer ID Notarization:**
+   - The `v1.0.0` `.dmg` and `.app` are **ad-hoc signed** (`codesign --verify --deep --strict` passes, no paid Apple Developer certificate was used). On first launch, macOS Gatekeeper requires right-clicking `Escapement.app` → **Open** (or running `xattr -cr /Applications/Escapement.app`). Signing with a Developer ID and notarizing via `notarytool` requires a paid Apple Developer Program account.

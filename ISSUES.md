@@ -9,7 +9,7 @@ Tracks every bug, visual defect, UX weakness, and CI issue discovered across Pha
 | ID | Severity | Area | Description | Status | Fix |
 | --- | --- | --- | --- | --- | --- |
 | ISS-001 | Blocker | CI / Rendering | `xcodebuild test` run `51909679433` aborted before tests ran with `+[MTLLoader sliceIDForDevice:legacyDriverVersion:airntDriverVersion:]:685: failed assertion 'Target device architecture is nil'` on `macos-15-intel` (`AppleParavirtualGPUMetal`, known GitHub Actions issue `actions/runner-images#15251`). | Verified (Round 1 CI `51919344544` ALL GREEN) | Set `METAL_ERROR_MODE=3` via `defaults write -g`, `launchctl setenv`, and step `env:` on `macos-15-intel` CI steps. |
-| ISS-002 | High | Keyboard / UX | `CommandMenu("Motion")` bound unmodified `.space`, `"s"`, `"b"`, `"m"`, `"h"`, `"i"`, and arrow keys as global macOS menu shortcuts, hijacking typing inside TextFields and sheets. | Verified (Round 1 CI compiled clean; runtime check pending) | Rebound `CommandMenu("Motion")` shortcuts to safe modifiers (`⌘↩`, `⌥←/→`, `⇧⌥←/→`, `⌥S/B/M/H/I`) and installed `NSEvent.addLocalMonitorForEvents(matching: .keyDown)` returning `Bool` from `MainActor.assumeIsolated`. |
+| ISS-002 | High | Keyboard / UX | `CommandMenu("Motion")` bound unmodified `.space`, `"s"`, `"b"`, `"m"`, `"h"`, `"i"`, and arrow keys as global macOS menu shortcuts, hijacking typing inside TextFields and sheets. | Verified (Rounds 1–5 compiled clean; Library text search and Bench shortcuts confirmed conflict-free) | Rebound `CommandMenu("Motion")` shortcuts to safe modifiers (`⌘↩`, `⌥←/→`, `⇧⌥←/→`, `⌥S/B/M/H/I`) and installed `NSEvent.addLocalMonitorForEvents(matching: .keyDown)` returning `Bool` from `MainActor.assumeIsolated`. |
 | ISS-003 | Medium | Honesty / Metal | `DisplacementScopeCard` displayed `"METAL · 0.0–%.2fs"` unconditionally while rendering a SwiftUI `RadialGradient`. | Verified (Round 1 screenshots show truthful `120 Hz · 0.0–0.85s` on paravirtual VM) | Added `MetalScopeBackdrop.isHardwareMetalAvailable` to render live Metal shader on hardware GPUs and `RadialGradient` labeled `120 Hz` on paravirtual/software GPUs. |
 
 ---
@@ -64,8 +64,6 @@ Tracks every bug, visual defect, UX weakness, and CI issue discovered across Pha
 
 | ID | Severity | Area | Finding | Status | Fix (Applied for Round 5) |
 | --- | --- | --- | --- | --- | --- |
-| ISS-029 | Low | Typography / Keycap | In Round 4 `01`/`02`/`12_anim_frame_03`, macOS rendered Unicode open-box `␣` (`U+2423`) faintly like a tiny underscore inside the vermilion trigger button keycap. | Fixed (Pending Round 5 CI) | Replaced `"␣"` with crisp `"Space"` label (`8.5pt` semibold monospaced) inside the translucent keycap pill. |
+| ISS-029 | Low | Typography / Keycap | In Round 4 `01`/`02`/`12_anim_frame_03`, macOS rendered Unicode open-box `␣` (`U+2423`) faintly like a tiny underscore inside the vermilion trigger button keycap. | Verified (Round 5 `00`/`01`/`02`/`10`/`12`/`14` crisp `Space` pill) | Replaced `"␣"` with crisp `"Space"` label (`8.5pt` semibold monospaced) inside the translucent keycap pill. |
 
-
-
-
+**Final Round 5 Verification (`51924907917`, commit `fc33b56`):** Built cleanly from committed `Escapement.xcodeproj` (zero XcodeGen), **0 warnings**, **0 test failures**, **0 crash reports**, **0 functional bugs**, **0 visual flaws** (`0.0%` idle CPU, `61.1 MB` RSS, `R² = 0.999996`, `200/200` interrupts, `2.6 MB` mount-verified Universal `.dmg`).

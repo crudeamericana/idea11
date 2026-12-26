@@ -35,3 +35,8 @@
 - **Context:** Unmodified menu `.keyboardShortcut` bindings in macOS AppKit/SwiftUI (`Space`, `s`, `b`, `m`, `h`, `i`, arrow keys) intercept text input inside `TextField` controls globally across all tabs and alerts.
 - **Choice:** Keep proper modified shortcuts (`⌘↩`, `⌥←/→`, `⇧⌥←/→`, `⌥S/B/M/H/I`) in the `Motion` menu bar so every action stays discoverable in menus and VoiceOver, and add a lightweight local `NSEvent` `.keyDown` monitor in `AppDelegate` that handles bare single-key bench shortcuts only when no modifier is pressed, no sheet is attached, `viewModel.mode == .bench`, and `firstResponder` is not an `NSTextView`.
 
+## Decision 7: Committed `Escapement.xcodeproj` & Clean-Checkout `v1.0.0` Universal Release
+- **Context:** Earlier CI rounds regenerated `Escapement.xcodeproj` from `project.yml` using XcodeGen. However, clean-checkout deliverables require opening/building directly in Xcode without extra CLI tools.
+- **Choice:** Commit the verified `Escapement.xcodeproj` (while keeping `project.yml` in sync), switch Round 5 CI to build directly from `Escapement.xcodeproj` with zero XcodeGen dependency, enforce `DiagnosticReports` crash-log + quit/relaunch checks, and publish `Escapement-1.0.0-universal.dmg`, `Escapement-1.0.0-universal.app.zip`, and `SHA256SUMS.txt` on GitHub Release `v1.0.0`.
+
+
