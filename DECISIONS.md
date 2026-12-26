@@ -1,0 +1,11 @@
+# Decisions Log
+
+## Decision 1: Build, Test, Screenshot, and DMG Strategy via GitHub Actions `macos-latest`
+- **Context:** The local execution environment is an Ubuntu 24.04.5 LTS Linux (`x86_64`) VM without macOS, Xcode, `swift`/`swiftc`, or Apple's `MacOSX.sdk`. After preflight stopped and reported the blocker, the user replied: *"Can you just continue but make it a mac app dmg like you did the other apps we've made"*.
+- **Choice:** Use GitHub Actions `macos-latest` runners (matching the DMG release workflow pattern used in `crudeamericana/idea9` and `crudeamericana/idea10`) to run real macOS preflight checks, execute prototypes, compile the native Swift app and Xcode project cleanly with zero warnings, run automated unit tests, launch the real app to capture screenshots and animation frame sequences, and package the final `.app` and `.dmg` artifact. Download artifacts and screenshots via `gh run download` for direct inspection after every wave/polish round.
+- **Trade-off:** Adds CI round-trip latency per verification round and headless runners lack physical Force Touch trackpads / XDR displays / hardware microphones, so hardware-only checks that cannot run headlessly will be explicitly recorded in `NEEDS_HUMAN.md` while every core flow, shader, window state, and visual screenshot is verified on real macOS.
+
+## Decision 2: Pure Native Swift (`SwiftUI` + `AppKit` + `Metal`) Stack, Not Tauri/Electron
+- **Context:** `crudeamericana/idea9` and `idea10` used Tauri v2 (Rust + WebView + React/TypeScript) to target multiple desktop OSes. However, the `idea11` brief explicitly requires *"one original native macOS app"*, *"Native Swift with SwiftUI, plus AppKit, Metal or other Apple frameworks where they give a better result. No Electron or web wrappers"*, and *"the full source and Xcode project, building cleanly without warnings"*.
+- **Choice:** Build a pure native Swift macOS app (`SwiftUI` + `AppKit` + `Metal` + Apple system frameworks) with an Xcode project generated deterministically from `project.yml` via `xcodegen`, packaged into a `.dmg` via `hdiutil`.
+- **Trade-off:** macOS-only by design (fulfilling *"It could only exist on a Mac"*), with genuine native AppKit/SwiftUI/Metal rendering and zero web wrapper overhead.

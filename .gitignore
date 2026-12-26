@@ -1,0 +1,17 @@
+# Local CI inspection downloads
+.ci-artifacts/
+output/
+
+# macOS / Xcode
+.DS_Store
+build/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.dmg
+*.app
+*.dSYM
+*.dSYM.zip
+.build/
+.swiftpm/
