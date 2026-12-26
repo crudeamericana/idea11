@@ -132,8 +132,11 @@ struct ContentView: View {
                     Spacer(minLength: 12)
                     HStack(spacing: 14) {
                         readoutItem(label: "ζ", value: String(format: "%.3f (%@)", m.dampingRatio, viewModel.paramsA.regimeDescription), color: theme.ink, theme: theme)
+                            .help("Damping ratio ζ: < 1 bounces, = 1 stops fastest without overshoot, > 1 eases slowly.")
                         readoutItem(label: "ω₀", value: String(format: "%.2f rad/s", m.naturalFrequency), color: theme.ink, theme: theme)
+                            .help("Undamped natural angular frequency (√(k/m)).")
                         readoutItem(label: "overshoot", value: String(format: "+%.2f%%", m.peakOvershootPercent), color: m.peakOvershootPercent > 0.25 ? theme.accent : theme.ink, theme: theme)
+                            .help("Peak travel past target x = 1.00 before settling.")
                     }
                     .fixedSize()
                 }

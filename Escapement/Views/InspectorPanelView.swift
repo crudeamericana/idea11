@@ -11,18 +11,30 @@ struct InspectorPanelView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     // Parameter Barrel Header + Mode toggle
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
+                        HStack(spacing: 8) {
                             Text("SPRING BARREL")
                                 .font(HorologyTypography.sectionLabel)
                                 .tracking(0.8)
                                 .foregroundColor(theme.inkTertiary)
                             Spacer()
+                            Button {
+                                viewModel.resetParameters()
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(theme.inkTertiary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Reset spring to Detent Snap (⌥⌘R)")
+                            .accessibilityLabel("Reset spring parameters")
+
                             Button("Save ⌘S") {
                                 viewModel.saveCurrentToLibrary()
                             }
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundColor(theme.accent)
                             .buttonStyle(.plain)
+                            .help("Save current curve to your local Library (⌘S)")
                         }
 
                         // Perceptual vs Physical switcher
@@ -46,6 +58,7 @@ struct InspectorPanelView: View {
                         .background(theme.background)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
                         .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .help("Switch between Apple perceptual Duration/Bounce and SI Stiffness/Damping/Mass sliders")
 
                         if viewModel.parameterInputMode == .perceptual {
                             perceptualSliders
@@ -81,6 +94,7 @@ struct InspectorPanelView: View {
                         .background(theme.background)
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(theme.rule, lineWidth: 1))
                         .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .help("Exact SI values: ζ < 1 bounces (underdamped), ζ = 1 stops fastest with no overshoot, ζ > 1 eases slowly.")
                     }
 
                     // Specimen Idiom Picker
@@ -105,6 +119,7 @@ struct InspectorPanelView: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 5))
                                 }
                                 .buttonStyle(.plain)
+                                .help("Preview spring as a \(idiom.rawValue) (I / ⌥I cycles idioms)")
                             }
                         }
                     }
@@ -123,7 +138,9 @@ struct InspectorPanelView: View {
                         }
                         HStack(spacing: 8) {
                             ToggleChip(title: "Crossing Detent", isOn: $viewModel.hapticsEnabled, theme: theme)
+                                .help("Tap your Force Touch trackpad when the spring crosses target (H / ⌥H)")
                             ToggleChip(title: "Escapement Tick", isOn: $viewModel.audioEnabled, theme: theme)
+                                .help("Synthesize a soft mechanical tick on crossings and settle (M / ⌥M)")
                         }
                     }
                 }

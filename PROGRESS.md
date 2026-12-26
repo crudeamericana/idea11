@@ -48,8 +48,11 @@
 - **Round 2 (run `51920611901` — ALL GREEN in 7m07s):**
   - All 10 Round 1 fixes verified (`rapidInterruptCount = 200`, `videoSampleR2 = 0.9999957`, `0.0%` idle CPU, `58.6 MB` RSS, `errors: []`, 500-curve persistence verified).
   - Visually inspected all 22 PNGs (`12_anim_frame_01..04` show live velocity-preserving interruption; `14_idiom_pendulum_dark` shows articulated balance pendulums).
-- **Round 3 — Apple Designer 10-Point Critique (In Progress):** Implemented `ISS-014`–`ISS-023` (incl. `CodeHighlighter.swift`, rotary pendulum angular dial, substepped curved phase trails, compact toolbar/ruler/telemetry polish, Library clear search, Reverse-Engineer plot labels/legend & studio monitor frame), pushing to CI now.
-- **Remaining:** Round 3 inspection, Round 4 (first-time user review + quit/relaunch/crash-log CI gate), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+- **Round 3 — Apple Designer 10-Point Critique (run `51922138069` — ALL GREEN in 7m44s):**
+  - All 10 fixes (`ISS-014`–`ISS-023`) verified visually across all 22 PNGs: syntax-highlighted code terminal, razor-sharp `960×620` layout, angular pendulum dial, silky curved brass phase-trail kink (`12_anim_frame_03..04`), `Clear Search`, dark video monitor frame, labeled plot axes & legend, truthful `READY` badge (`0.0%` idle CPU, `60.2 MB` RSS, `R² = 0.999996`, `200/200` interrupts).
+- **Round 4 — First-Time User Review (In Progress):** Implemented `ISS-024`–`ISS-028` (clickable `Trigger/Interrupt/Reverse ␣` button, exact `35°` pendulum alignment, plain-English physics tooltips, inline Reset button, Undo/Redo unit test, CI quit/relaunch + `DiagnosticReports` crash-log gate), pushing to CI now.
+- **Remaining:** Round 4 inspection, Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), curated `screenshots/`, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+
 
 
 

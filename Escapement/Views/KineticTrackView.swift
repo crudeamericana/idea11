@@ -117,19 +117,45 @@ struct KineticTrackView: View {
 
                     Spacer(minLength: 8)
 
-                    HStack(spacing: 5) {
-                        Circle().fill(theme.accent).frame(width: 5.5, height: 5.5)
-                        Text(String(format: isPendulum ? "target %.0f°" : "target x = %.2f", isPendulum ? (-35.5 + sim.target * 71.0) : sim.target))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
-                            .foregroundColor(theme.accent)
-                            .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Button {
+                            viewModel.interruptOrReplay()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: sim.isAnimating ? "bolt.horizontal.fill" : "play.fill")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                Text(sim.isAnimating ? "Interrupt" : (sim.target > 0.5 ? "Reverse" : "Trigger"))
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text("␣")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 3)
+                                    .background(Color.white.opacity(theme.isDark ? 0.16 : 0.22))
+                                    .clipShape(RoundedRectangle(cornerRadius: 2.5))
+                            }
+                            .foregroundColor(theme.isDark ? Color(hex: 0x111214) : Color(hex: 0xFAF8F3))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(theme.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        .help("Fire or interrupt the spring mid-flight preserving momentum (Space / ⌘↩)")
+
+                        HStack(spacing: 5) {
+                            Circle().fill(theme.accent).frame(width: 5.5, height: 5.5)
+                            Text(String(format: isPendulum ? "target %.0f°" : "target x = %.2f", isPendulum ? (-35.0 + sim.target * 70.0) : sim.target))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.accent)
+                                .lineLimit(1)
+                        }
+                        .fixedSize()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(theme.accentSoft)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.accent.opacity(0.35), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                     }
-                    .fixedSize()
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(theme.accentSoft)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.accent.opacity(0.35), lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 9)
@@ -139,8 +165,9 @@ struct KineticTrackView: View {
                     let pivotBX = w * 0.68
                     let pivotY: CGFloat = 34
                     let armLen = max(62, trackH - 58)
-                    let angleA = -0.62 + sim.positionA * 1.24
-                    let angleB = -0.62 + sim.positionB * 1.24
+                    let maxRad = 35.0 * Double.pi / 180.0
+                    let angleA = -maxRad + sim.positionA * (2.0 * maxRad)
+                    let angleB = -maxRad + sim.positionB * (2.0 * maxRad)
                     let bobAX = pivotAX + sin(angleA) * armLen
                     let bobAY = pivotY + cos(angleA) * armLen
                     let bobBX = pivotBX + sin(angleB) * armLen
@@ -260,15 +287,16 @@ struct KineticTrackView: View {
         color: Color,
         isPrimary: Bool
     ) {
-        let startAngle = Angle.radians(Double.pi * 0.5 - 0.62)
-        let endAngle = Angle.radians(Double.pi * 0.5 + 0.62)
+        let maxRad = 35.0 * Double.pi / 180.0
+        let startAngle = Angle.radians(Double.pi * 0.5 - maxRad)
+        let endAngle = Angle.radians(Double.pi * 0.5 + maxRad)
         var arc = Path()
         arc.addArc(center: pivot, radius: armLen, startAngle: startAngle, endAngle: endAngle, clockwise: false)
         ctx.stroke(arc, with: .color(color.opacity(0.24)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
 
         // Subtle brass tick marks at origin (0.0), mid (0.5), and target on the arc
         for (mark, isTgt) in [(0.0, false), (0.5, false), (target, true)] {
-            let tAngle = -0.62 + mark * 1.24
+            let tAngle = -maxRad + mark * (2.0 * maxRad)
             let inner = CGPoint(x: pivot.x + sin(tAngle) * (armLen - 7), y: pivot.y + cos(tAngle) * (armLen - 7))
             let outer = CGPoint(x: pivot.x + sin(tAngle) * (armLen + 7), y: pivot.y + cos(tAngle) * (armLen + 7))
             var tick = Path()
@@ -277,7 +305,7 @@ struct KineticTrackView: View {
             ctx.stroke(tick, with: .color(isTgt ? theme.accent : theme.brass.opacity(0.65)), lineWidth: isTgt ? 2.0 : 1.2)
         }
 
-        let theta = -0.62 + position * 1.24
+        let theta = -maxRad + position * (2.0 * maxRad)
         let bob = CGPoint(x: pivot.x + sin(theta) * armLen, y: pivot.y + cos(theta) * armLen)
         var arm = Path()
         arm.move(to: pivot)

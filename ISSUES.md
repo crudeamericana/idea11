@@ -35,15 +35,28 @@ Tracks every bug, visual defect, UX weakness, and CI issue discovered across Pha
 
 | ID | Severity | Area | Weakest Visual / UX Detail Found | Status | Fix (Applied for Round 3) |
 | --- | --- | --- | --- | --- | --- |
-| ISS-014 | High | Compact Toolbar | At `960×620`, `A/B`, `Ticks`, and `1×` chips wrapped vertically into multi-line stacks (`A / B`, `T / i / c`). | Fixed (Pending Round 3 CI) | Added `.lineLimit(1).fixedSize()` on `ToolbarChip` and `ViewThatFits` right cluster that drops keycap badges and shortens Copy label at compact width. |
-| ISS-015 | High | Compact Ruler | At `960×620`, bottom track ruler ticks collided (`0.75` overlapping `1.00 TARGET`). | Fixed (Pending Round 3 CI) | Switched to sparse `[0.00, 0.50, 1.00]` ruler ticks and gridlines when `spanForOne < 240`. |
-| ISS-016 | Medium | Specimen Cards | Specimen card titles sliced mid-letter (`A · DETENT SNA`, `B · APPLE SMOO`) without ellipsis. | Fixed (Pending Round 3 CI) | Widened cards (`196pt` / pill `198pt+stretch`), expanded `shortName` to 14 chars, replaced title `.fixedSize()` with `.lineLimit(1).truncationMode(.tail)`. |
-| ISS-017 | Medium | Pendulum Idiom | `14_idiom_pendulum_dark.png` left linear vertical gridlines, linear dashed `targetX` pin, and linear millimeter ruler behind rotary pendulums. | Fixed (Pending Round 3 CI) | Suppressed linear chrome when `isPendulum`; added rotary angular scale (`-35° ORIGIN · 0° VERTICAL · +35° TARGET`) and brass/vermilion arc tick marks. |
-| ISS-018 | Medium | Phase Portrait | `LIVE TRAIL` badge stayed lit after `scrub` / `Reduce Motion` snap (`13_reduce_motion.png`, `14_idiom_pendulum_dark.png`), and `12_anim_frame_03..04` showed straight polygonal chords on `phaseTrailA`. | Fixed (Pending Round 3 CI) | Cleared `interruptCount`/`phaseTrailA` on `scrub` & `fireFromOrigin`, substepped `advance(dt:)` in `<= 1/120s` steps, and gated `LIVE TRAIL` badge on `interruptCount > 0 && liveTrail.count > 2`. |
-| ISS-019 | Medium | Code Terminal | Code terminal rendered monochrome text despite `HorologyTheme` having syntax tokens, and final comment line (`// k=223.8...`) clipped slightly at the bottom of `162pt` box. | Fixed (Pending Round 3 CI) | Added `CodeHighlighter.swift` (`AttributedString` highlighting for all 5 formats) used in Inspector & Reverse-Engineer, and raised inspector code height to `178pt`. |
-| ISS-020 | Medium | Library Search | `15_library_search_empty.png` showed `"Save Current Bench Curve"` on a zero-match search with no inline clear button. | Fixed (Pending Round 3 CI) | Added inline `xmark.circle.fill` clear button inside search field and swapped empty-search CTA to `"Clear Search"`. |
-| ISS-021 | Low | Reverse-Engineer Plot | Fitted plot lacked Y/X axis labels and tracked/fitted legend. | Fixed (Pending Round 3 CI) | Added `0.0`/`1.0` Y ticks, `0ms`/mid/`maxT` X ticks, and inline `● tracked` / `— fitted` legend. |
-| ISS-022 | Low | Status & Compact Labels | `05`/`06`/`16` showed `LIVE · 120 Hz` after `stopTimer()`; compact `960×620` clipped `stiffness...` and telemetry headers (`HAPTIC DETEN...`). | Fixed (Pending Round 3 CI) | Added `SpringSimulation.pause()`, shortened `SIRow` labels with `minimumScaleFactor`, and added `ViewThatFits` compact headers + singular/plural `detent`/`detents` in `TelemetryStripView`. |
-| ISS-023 | Low | Video Preview Frame | Light Mode video preview showed light cream letterbox space beside dark screen recording frames. | Fixed (Pending Round 3 CI) | Framed video preview inside dark studio monitor `#111214` with subtle 1pt inner hairline. |
+| ISS-014 | High | Compact Toolbar | At `960×620`, `A/B`, `Ticks`, and `1×` chips wrapped vertically into multi-line stacks. | Verified (Round 3 `10_compact_960x620.png`) | Added `.lineLimit(1).fixedSize()` and `ViewThatFits` right cluster. |
+| ISS-015 | High | Compact Ruler | At `960×620`, bottom track ruler ticks collided. | Verified (Round 3 `10_compact_960x620.png` shows `0.00  0.50  1.00`) | Sparse ruler ticks & gridlines when `spanForOne < 240`. |
+| ISS-016 | Medium | Specimen Cards | Specimen titles sliced mid-letter without ellipsis. | Verified (Round 3 `01`–`04`, `10`, `11`) | Widened cards (`196pt`), 14-char `shortName`, `.truncationMode(.tail)`. |
+| ISS-017 | Medium | Pendulum Idiom | Linear gridlines/ruler left behind rotary pendulums. | Verified (Round 3 `14_idiom_pendulum_dark.png`; `36°` rounding fixed in `ISS-025`) | Angular dial (`-35° ORIGIN · 0° VERTICAL · +35° TARGET`) + brass/vermilion arc ticks. |
+| ISS-018 | Medium | Phase Portrait | Stale `LIVE TRAIL` badge and polygonal phase chords. | Verified (Round 3 `12_anim_frame_03..04` silky curve; `13`/`14` show `ATTRACTOR`) | Cleared trail on `scrub`/`fireFromOrigin`, substepped `advance(dt:)` in `<= 1/120s`, gated badge. |
+| ISS-019 | Medium | Code Terminal | Monochrome text & bottom line clip. | Verified (Round 3 `01`–`04`, `06`, `06b`, `14`) | Created `CodeHighlighter.swift` + raised inspector code viewport to `178pt`. |
+| ISS-020 | Medium | Library Search | Missing inline clear button & wrong empty-search CTA. | Verified (Round 3 `15_library_search_empty.png`) | Added `xmark.circle.fill` clear button and `"Clear Search"` CTA. |
+| ISS-021 | Low | Reverse-Engineer Plot | Fitted plot lacked axis labels and legend. | Verified (Round 3 `06_reverse_fitted_light/dark.png`) | Added `0.0`/`1.0` Y ticks, `0ms`/mid/`maxT` X ticks, and `● tracked` / `— fitted` legend. |
+| ISS-022 | Low | Status & Compact Labels | Stale `LIVE · 120 Hz` badge; compact label clipping. | Verified (Round 3 `05`/`06`/`10`/`16`) | Added `SpringSimulation.pause()`, concise `SIRow` labels, compact `TelemetryStripView` headers + `detent`/`detents`. |
+| ISS-023 | Low | Video Preview Frame | Light Mode cream letterbox beside dark video frame. | Verified (Round 3 `06_reverse_fitted_light.png`) | Dark `#111214` studio monitor frame with subtle 1pt inner hairline. |
+
+---
+
+## Round 4 — First-Time User Review (Zero-Instructions Audit)
+
+| ID | Severity | Area | Finding | Status | Fix (Applied for Round 4) |
+| --- | --- | --- | --- | --- | --- |
+| ISS-024 | Medium | Discoverability | Mouse-first newcomers see a gray hint pill on the track, not an unmistakable clickable trigger button for the signature mid-flight interrupt. | Fixed (Pending Round 4 CI) | Added vermilion tactile `Trigger ␣` / `Interrupt ␣` / `Reverse ␣` button in `KineticTrackView` top bar next to target readout. |
+| ISS-025 | Low | Pendulum Accuracy | `14_idiom_pendulum_dark.png` rounded `0.62 rad` to `target 36°` while the dial read `+35° TARGET`. | Fixed (Pending Round 4 CI) | Unified angle constant to exact `35.0 * Double.pi / 180.0` so both pill and dial read `35°`. |
+| ISS-026 | Low | Onboarding / Tooltips | First-time users unfamiliar with `ζ`, `ω₀`, `Half-Life Decay`, or `Crossing Detent` lacked hover explanations. | Fixed (Pending Round 4 CI) | Added plain-English `.help(...)` tooltips across mode tabs, stage readouts, SI box, idiom buttons, haptics/audio toggles, and all 5 telemetry cells. |
+| ISS-027 | Low | Reset & Undo | Users experimenting wildly with sliders had to hunt in the menu bar for Reset; Undo/Redo lacked dedicated unit test. | Fixed (Pending Round 4 CI) | Added Reset (`arrow.counterclockwise`) button beside `Save ⌘S` in `InspectorPanelView` and added `testBenchViewModelUndoRedo`. |
+| ISS-028 | Low | Stability Gate | CI checked launch & idle CPU, but didn't verify quit → relaunch or inspect `DiagnosticReports` for crash logs. | Fixed (Pending Round 4 CI) | Extended CI launch step to test quit → relaunch and fail if any `~/Library/Logs/DiagnosticReports/Escapement*` exists. |
+
 
 

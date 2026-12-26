@@ -13,6 +13,7 @@ struct TelemetryStripView: View {
                 valueColor: theme.ink,
                 theme: theme
             )
+            .help("Time until displacement stays within ±1% of target with minimal velocity.")
             Divider().overlay(theme.rule)
             MetricCell(
                 label: "PEAK OVERSHOOT",
@@ -21,6 +22,7 @@ struct TelemetryStripView: View {
                 valueColor: metrics.peakOvershootPercent > 0.25 ? theme.accent : theme.ink,
                 theme: theme
             )
+            .help("Maximum distance the spring travels past its target before rebounding.")
             Divider().overlay(theme.rule)
             MetricCell(
                 label: "PEAK VELOCITY",
@@ -29,6 +31,7 @@ struct TelemetryStripView: View {
                 valueColor: theme.ink,
                 theme: theme
             )
+            .help("Fastest normalized speed reached during the motion.")
             Divider().overlay(theme.rule)
             MetricCell(
                 label: "HALF-LIFE DECAY",
@@ -37,6 +40,7 @@ struct TelemetryStripView: View {
                 valueColor: theme.ink,
                 theme: theme
             )
+            .help("Time for oscillation energy envelope to halve (ln 2 / ζ·ω₀).")
             Divider().overlay(theme.rule)
             MetricCell(
                 label: "HAPTIC DETENTS",
@@ -45,6 +49,7 @@ struct TelemetryStripView: View {
                 valueColor: theme.ink,
                 theme: theme
             )
+            .help("Number of perceptible target crossings that trigger haptic/audio ticks.")
         }
         .frame(height: 54)
         .background(theme.surface)

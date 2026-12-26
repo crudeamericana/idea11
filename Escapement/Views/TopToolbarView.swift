@@ -61,6 +61,7 @@ struct TopToolbarView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .help(appMode == .bench ? "Live tactile spring bench & scopes (⌘1)" : (appMode == .reverseEngineer ? "Extract spring physics from any .mov/.mp4 recording (⌘2)" : "Browse, search & import/export saved curves (⌘3)"))
                 }
             }
             .padding(2)

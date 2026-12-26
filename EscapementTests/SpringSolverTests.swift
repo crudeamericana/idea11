@@ -120,4 +120,30 @@ final class SpringSolverTests: XCTestCase {
         XCTAssertEqual(sim.positionA, posBefore, accuracy: 1e-9)
         XCTAssertEqual(sim.velocityA, velBefore, accuracy: 1e-9)
     }
+
+    @MainActor
+    func testBenchViewModelUndoRedo() {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("undo-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let vm = BenchViewModel(library: LibraryStore(storageURL: tmp))
+        vm.audioEnabled = false
+        vm.hapticsEnabled = false
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        vm.undoManager = undo
+
+        let initialDur = vm.paramsA.duration
+        undo.beginUndoGrouping()
+        var next = vm.paramsA
+        next.duration = 0.77
+        vm.updateParamsA(next, registerUndo: true)
+        undo.endUndoGrouping()
+        XCTAssertEqual(vm.paramsA.duration, 0.77, accuracy: 1e-6)
+
+        undo.undo()
+        XCTAssertEqual(vm.paramsA.duration, initialDur, accuracy: 1e-6)
+
+        undo.redo()
+        XCTAssertEqual(vm.paramsA.duration, 0.77, accuracy: 1e-6)
+    }
 }

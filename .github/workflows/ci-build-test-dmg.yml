@@ -62,12 +62,13 @@ jobs:
             -destination "platform=macOS,arch=x86_64" \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
-      - name: Standalone real app launch & desktop screenshot
+      - name: Standalone real app launch, relaunch & crash-log gate
         env:
           METAL_ERROR_MODE: "3"
         run: |
           mkdir -p qa_output
           APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
+          rm -f "$HOME/Library/Logs/DiagnosticReports"/Escapement* 2>/dev/null || true
           open "$APP"
           sleep 4
           pgrep -x Escapement || (echo "APP_NOT_RUNNING" && exit 1)
@@ -79,7 +80,21 @@ jobs:
           pgrep -x Escapement >/dev/null || (echo "APP_EXITED_EARLY" && exit 1)
           ps -o pid,%cpu,rss,comm -p "$PID" | tee -a qa_output/idle_metrics.txt
           osascript -e 'tell application "Escapement" to quit' || kill "$PID" || true
+          sleep 2
+          # Verify clean quit + relaunch
+          open "$APP"
+          sleep 3
+          pgrep -x Escapement || (echo "RELAUNCH_FAILED" && exit 1)
+          osascript -e 'tell application "Escapement" to quit' || true
           sleep 1
+          # Fail if any crash reports were generated
+          CRASHES=$(ls "$HOME/Library/Logs/DiagnosticReports"/Escapement* 2>/dev/null || true)
+          if [ -n "$CRASHES" ]; then
+            echo "CRASH_REPORTS_FOUND:"
+            echo "$CRASHES"
+            exit 1
+          fi
+          echo "ZERO_CRASH_REPORTS=OK"
 
       - name: Run headless QA screenshot & stress suite
         env:
