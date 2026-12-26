@@ -67,10 +67,10 @@ struct InspectorPanelView: View {
                                 .foregroundColor(theme.inkTertiary)
                         }
 
-                        Grid(horizontalSpacing: 14, verticalSpacing: 8) {
+                        Grid(horizontalSpacing: 12, verticalSpacing: 8) {
                             GridRow {
-                                SIRow(label: "stiffness k", value: String(format: "%.1f", m.stiffness), theme: theme)
-                                SIRow(label: "damping c", value: String(format: "%.1f", m.damping), theme: theme)
+                                SIRow(label: "k (N/m)", value: String(format: "%.1f", m.stiffness), theme: theme)
+                                SIRow(label: "c (N·s/m)", value: String(format: "%.1f", m.damping), theme: theme)
                             }
                             GridRow {
                                 SIRow(label: "ratio ζ", value: String(format: "%.3f", m.dampingRatio), theme: theme)
@@ -174,17 +174,16 @@ struct InspectorPanelView: View {
                 }
 
                 ScrollView([.vertical, .horizontal]) {
-                    Text(viewModel.activeCodeSnippet)
+                    Text(CodeHighlighter.highlight(viewModel.activeCodeSnippet, format: viewModel.exportFormat, theme: theme))
                         .font(.system(size: 10.5, weight: .regular, design: .monospaced))
-                        .foregroundColor(theme.codeText)
-                        .lineSpacing(3.2)
+                        .lineSpacing(3.0)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)
-                        .padding(.top, 11)
-                        .padding(.bottom, 14)
+                        .padding(.top, 10)
+                        .padding(.bottom, 12)
                 }
-                .frame(height: 162)
+                .frame(height: 178)
                 .background(theme.codeSurface)
             }
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.codeBorder, lineWidth: 1))
@@ -380,14 +379,16 @@ private struct SIRow: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 10.5, design: .monospaced))
                 .foregroundColor(theme.inkTertiary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Text(value)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced).monospacedDigit())
                 .foregroundColor(theme.ink)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 }

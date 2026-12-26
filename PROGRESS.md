@@ -45,7 +45,11 @@
 - **Round 1 (run `51919344544` — ALL GREEN):**
   - Universal (`arm64 + x86_64`) Release `.app` built with **zero warnings**; `EscapementTests` passed; standalone launch idle **`%CPU = 0.0`, `RSS = 58.2 MB`**; video fit **`R² = 1.0000` (`RMSE = 0.0007`)**; 500-curve persistence passed; `Escapement-1.0.0-universal.dmg` (`2.5 MB`) mount-verified.
   - Visually inspected all 19 PNGs; logged 10 concrete issues (`ISS-004`–`ISS-013`) in `ISSUES.md`.
-- **Round 2 (In Progress):** Fixed all 10 Round 1 issues, upgraded all 5 specimen idioms (incl. articulated Pendulum), added live kinked `phaseTrailA` interruption overlay, expanded tests & QA captures (`13`–`16` + `memoryDeltaMB`), pushing to CI now.
-- **Remaining:** Round 2 inspection, Round 3 (Apple designer 10-point critique + syntax highlighting), Round 4 (first-time user review + live interaction check), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+- **Round 2 (run `51920611901` — ALL GREEN in 7m07s):**
+  - All 10 Round 1 fixes verified (`rapidInterruptCount = 200`, `videoSampleR2 = 0.9999957`, `0.0%` idle CPU, `58.6 MB` RSS, `errors: []`, 500-curve persistence verified).
+  - Visually inspected all 22 PNGs (`12_anim_frame_01..04` show live velocity-preserving interruption; `14_idiom_pendulum_dark` shows articulated balance pendulums).
+- **Round 3 — Apple Designer 10-Point Critique (In Progress):** Implemented `ISS-014`–`ISS-023` (incl. `CodeHighlighter.swift`, rotary pendulum angular dial, substepped curved phase trails, compact toolbar/ruler/telemetry polish, Library clear search, Reverse-Engineer plot labels/legend & studio monitor frame), pushing to CI now.
+- **Remaining:** Round 3 inspection, Round 4 (first-time user review + quit/relaunch/crash-log CI gate), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+
 
 

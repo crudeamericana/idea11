@@ -34,4 +34,13 @@ final class CodeExporterTests: XCTestCase {
         XCTAssertTrue(out.contains("Interrupt:"))
         XCTAssertTrue(out.contains("Reduce Motion:"))
     }
+
+    func testCodeHighlighterPreservesCharactersForAllFormats() {
+        let theme = HorologyTheme(isDark: true)
+        for format in ExportFormat.allCases {
+            let raw = CodeExporter.export(format: format, name: "Detent Snap", params: .detentSnap)
+            let highlighted = CodeHighlighter.highlight(raw, format: format, theme: theme)
+            XCTAssertEqual(String(highlighted.characters), raw, "Highlighter altered text for \(format)")
+        }
+    }
 }

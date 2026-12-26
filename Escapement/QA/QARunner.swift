@@ -123,13 +123,13 @@ enum QARunner {
         // 04: AI Spec export + Elastic Bounce (Light)
         vm.exportFormat = .aiSpec
         vm.selectPreset(MotionPresetCatalog.builtIn[9])
-        vm.simulation.stopTimer()
+        vm.simulation.pause()
         vm.simulation.scrub(to: 0.26, paramsA: vm.paramsA, paramsB: vm.paramsB)
         vm.toastMessage = nil
         capture("04_bench_ai_spec.png", isDark: false)
         vm.exportFormat = .swiftUI
         vm.selectPreset(MotionPresetCatalog.builtIn[0])
-        vm.simulation.stopTimer()
+        vm.simulation.pause()
 
         // 05: Reverse-Engineer empty + sample cards + workflow footer
         vm.mode = .reverseEngineer
@@ -251,7 +251,7 @@ enum QARunner {
             errors.append("Expected ~200 recorded mid-flight interrupts, got \(recordedInterrupts)")
             rapidOK = false
         }
-        vm.simulation.stopTimer()
+        vm.simulation.pause()
 
         // Stress 2: 500-curve library + quit/relaunch persistence check + screenshot
         let manyCurves = (0..<500).map { i in

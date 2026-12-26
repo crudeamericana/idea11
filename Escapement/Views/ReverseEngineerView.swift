@@ -278,7 +278,7 @@ struct ReverseEngineerView: View {
 
                     GeometryReader { geo in
                         ZStack {
-                            theme.scopeWell
+                            Color(hex: 0x111214)
                             if let data = result.previewFramePNG, let nsImg = NSImage(data: data) {
                                 Image(nsImage: nsImg)
                                     .resizable()
@@ -312,6 +312,7 @@ struct ReverseEngineerView: View {
                                     .position(x: cx, y: cy)
                             }
                         }
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.06), lineWidth: 1))
                     }
                 }
                 .background(theme.surface)
@@ -319,52 +320,102 @@ struct ReverseEngineerView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .frame(maxWidth: .infinity)
 
-                // Tracked dots vs Fitted curve
+                // Tracked dots vs Fitted curve with labeled axes & legend
                 VStack(spacing: 0) {
-                    HStack {
-                        Text("RAW TRACKED DOTS VS FITTED SPRING")
+                    HStack(spacing: 10) {
+                        Text("RAW DOTS VS FITTED SPRING")
                             .font(HorologyTypography.sectionLabel)
                             .foregroundColor(theme.inkSecondary)
+                            .lineLimit(1)
                         Spacer()
+                        HStack(spacing: 8) {
+                            HStack(spacing: 4) {
+                                Circle().fill(theme.brass).frame(width: 6, height: 6)
+                                Text("tracked")
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundColor(theme.inkSecondary)
+                            }
+                            HStack(spacing: 4) {
+                                Rectangle().fill(theme.accent).frame(width: 10, height: 2)
+                                Text("fitted")
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundColor(theme.inkSecondary)
+                            }
+                        }
                         Text("t₀ = \(String(format: "%.2fs", result.startTime))")
                             .font(HorologyTypography.sectionLabel.monospacedDigit())
                             .foregroundColor(theme.accent)
+                            .fixedSize()
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 32)
                     .overlay(alignment: .bottom) { Rectangle().fill(theme.rule).frame(height: 1) }
 
-                    Canvas { ctx, size in
-                        let padL: CGFloat = 28
-                        let padR: CGFloat = 14
-                        let padT: CGFloat = 20
+                    GeometryReader { geo in
+                        let padL: CGFloat = 34
+                        let padR: CGFloat = 16
+                        let padT: CGFloat = 18
                         let padB: CGFloat = 24
-                        let pw = max(10, size.width - padL - padR)
-                        let ph = max(10, size.height - padT - padB)
+                        let pw = max(10, geo.size.width - padL - padR)
+                        let ph = max(10, geo.size.height - padT - padB)
                         let maxT = max(0.5, result.durationSeconds)
-                        func xPx(_ t: Double) -> CGFloat { padL + CGFloat(t / maxT) * pw }
-                        func yPx(_ v: Double) -> CGFloat { padT + (1.0 - CGFloat((v + 0.12) / 1.44)) * ph }
+                        let xPx: (Double) -> CGFloat = { t in padL + CGFloat(t / maxT) * pw }
+                        let yPx: (Double) -> CGFloat = { v in padT + (1.0 - CGFloat((v + 0.12) / 1.44)) * ph }
 
-                        for g in [0.0, 0.5, 1.0] {
-                            var p = Path()
-                            p.move(to: CGPoint(x: padL, y: yPx(g)))
-                            p.addLine(to: CGPoint(x: padL + pw, y: yPx(g)))
-                            ctx.stroke(p, with: .color(g == 1.0 ? theme.ruleStrong : theme.gridLine), style: StrokeStyle(lineWidth: 1, dash: g == 1.0 ? [4, 4] : []))
-                        }
+                        ZStack(alignment: .topLeading) {
+                            Canvas { ctx, _ in
+                                for g in [0.0, 0.5, 1.0] {
+                                    var p = Path()
+                                    p.move(to: CGPoint(x: padL, y: yPx(g)))
+                                    p.addLine(to: CGPoint(x: padL + pw, y: yPx(g)))
+                                    ctx.stroke(p, with: .color(g == 1.0 ? theme.ruleStrong : theme.gridLine), style: StrokeStyle(lineWidth: 1, dash: g == 1.0 ? [4, 4] : []))
+                                }
 
-                        var fitPath = Path()
-                        for i in 0...180 {
-                            let t = maxT * Double(i) / 180.0
-                            let y = SpringSolver.state(at: t - result.startTime, from: 0, velocity: 0, target: 1.0, params: result.fittedParams).position
-                            let pt = CGPoint(x: xPx(t), y: yPx(y))
-                            if i == 0 { fitPath.move(to: pt) } else { fitPath.addLine(to: pt) }
-                        }
-                        ctx.stroke(fitPath, with: .color(theme.accent), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                                for frac in [0.0, 0.5, 1.0] {
+                                    var vp = Path()
+                                    let tx = xPx(maxT * frac)
+                                    vp.move(to: CGPoint(x: tx, y: padT))
+                                    vp.addLine(to: CGPoint(x: tx, y: padT + ph))
+                                    ctx.stroke(vp, with: .color(theme.gridLine), lineWidth: 1)
+                                }
 
-                        for s in result.rawSamples {
-                            let pt = CGPoint(x: xPx(s.time), y: yPx(s.normalizedValue))
-                            let r = CGRect(x: pt.x - 2.6, y: pt.y - 2.6, width: 5.2, height: 5.2)
-                            ctx.fill(Path(ellipseIn: r), with: .color(theme.brass))
+                                var fitPath = Path()
+                                for i in 0...180 {
+                                    let t = maxT * Double(i) / 180.0
+                                    let y = SpringSolver.state(at: t - result.startTime, from: 0, velocity: 0, target: 1.0, params: result.fittedParams).position
+                                    let pt = CGPoint(x: xPx(t), y: yPx(y))
+                                    if i == 0 { fitPath.move(to: pt) } else { fitPath.addLine(to: pt) }
+                                }
+                                ctx.stroke(fitPath, with: .color(theme.accent), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+
+                                for s in result.rawSamples {
+                                    let pt = CGPoint(x: xPx(s.time), y: yPx(s.normalizedValue))
+                                    let r = CGRect(x: pt.x - 2.6, y: pt.y - 2.6, width: 5.2, height: 5.2)
+                                    ctx.fill(Path(ellipseIn: r), with: .color(theme.brass))
+                                }
+                            }
+
+                            Text("1.0")
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: 17, y: yPx(1.0))
+                            Text("0.0")
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: 17, y: yPx(0.0))
+
+                            Text("0ms")
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: xPx(0), y: geo.size.height - 11)
+                            Text("\(Int(round(maxT * 500)))ms")
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: xPx(maxT * 0.5), y: geo.size.height - 11)
+                            Text(String(format: "%.2fs", maxT))
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: min(geo.size.width - 20, xPx(maxT)), y: geo.size.height - 11)
                         }
                     }
                     .background(theme.scopeWell)
@@ -434,9 +485,9 @@ struct ReverseEngineerView: View {
                     .overlay(alignment: .bottom) { Rectangle().fill(theme.codeBorder).frame(height: 1) }
 
                     ScrollView {
-                        Text(CodeExporter.export(format: viewModel.exportFormat, name: result.clipName, params: result.fittedParams))
+                        let snippet = CodeExporter.export(format: viewModel.exportFormat, name: result.clipName, params: result.fittedParams)
+                        Text(CodeHighlighter.highlight(snippet, format: viewModel.exportFormat, theme: theme))
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(theme.codeText)
                             .lineSpacing(3.2)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)

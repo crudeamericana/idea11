@@ -45,15 +45,31 @@ struct LibraryView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 6))
 
-                TextField("Search curves…", text: $viewModel.librarySearchQuery)
-                    .textFieldStyle(.plain)
-                    .font(HorologyTypography.body)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(width: 190)
-                    .background(theme.surface)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                HStack(spacing: 4) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.inkTertiary)
+                    TextField("Search curves…", text: $viewModel.librarySearchQuery)
+                        .textFieldStyle(.plain)
+                        .font(HorologyTypography.body)
+                    if !viewModel.librarySearchQuery.isEmpty {
+                        Button {
+                            viewModel.librarySearchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundColor(theme.inkTertiary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search query")
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .frame(width: 205)
+                .background(theme.surface)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
 
                 Button("Export") { viewModel.exportLibraryPack() }
                     .buttonStyle(.bordered)
@@ -64,7 +80,7 @@ struct LibraryView: View {
             let items = viewModel.filteredLibraryItems
             if items.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "waveform.path.badge.plus")
+                    Image(systemName: viewModel.librarySearchQuery.isEmpty ? "waveform.path.badge.plus" : "magnifyingglass")
                         .font(.system(size: 28))
                         .foregroundColor(theme.inkTertiary)
                     Text(emptyTitle)
@@ -74,13 +90,22 @@ struct LibraryView: View {
                         .font(HorologyTypography.body)
                         .foregroundColor(theme.inkSecondary)
                         .multilineTextAlignment(.center)
-                    Button("Save Current Bench Curve") {
-                        viewModel.saveCurrentToLibrary()
-                        viewModel.libraryFilter = .all
+                    if !viewModel.librarySearchQuery.isEmpty {
+                        Button("Clear Search") {
+                            viewModel.librarySearchQuery = ""
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.accent)
+                        .padding(.top, 4)
+                    } else {
+                        Button("Save Current Bench Curve") {
+                            viewModel.saveCurrentToLibrary()
+                            viewModel.libraryFilter = .all
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.accent)
+                        .padding(.top, 4)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.accent)
-                    .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(theme.surface)

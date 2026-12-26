@@ -13,11 +13,11 @@ struct KineticTrackView: View {
             let h = geo.size.height
             let rulerH: CGFloat = 24
             let trackH = h - rulerH
-            let padLeft: CGFloat = 28
-            let specimenHalfW: CGFloat = viewModel.selectedIdiom == .pendulum ? 34 : 92
+            let padLeft: CGFloat = 24
+            let specimenHalfW: CGFloat = viewModel.selectedIdiom == .pendulum ? 34 : 98
             let travelOriginX = padLeft + specimenHalfW
-            let travelEndX = max(travelOriginX + 120, w - 96 - specimenHalfW)
-            let spanForOne = max(120, (travelEndX - travelOriginX) / 1.18)
+            let travelEndX = max(travelOriginX + 110, w - 82 - specimenHalfW)
+            let spanForOne = max(110, (travelEndX - travelOriginX) / 1.18)
 
             let originX = travelOriginX
             let targetX = travelOriginX + CGFloat(sim.target) * spanForOne
@@ -29,45 +29,44 @@ struct KineticTrackView: View {
             let isPendulum = (viewModel.selectedIdiom == .pendulum)
 
             ZStack(alignment: .topLeading) {
-                // Drafting grid + origin/target pins + trails (drawn strictly behind specimens)
+                // Drafting grid + origin/target pins + trails (strictly behind specimens)
                 Canvas { ctx, size in
-                    let marks: [Double] = [0.0, 0.25, 0.50, 0.75, 1.0, 1.20]
-                    for m in marks {
-                        let mx = travelOriginX + CGFloat(m) * spanForOne
-                        guard mx >= 8 && mx <= size.width - 8 else { continue }
-                        var p = Path()
-                        p.move(to: CGPoint(x: mx, y: 0))
-                        p.addLine(to: CGPoint(x: mx, y: trackH))
-                        ctx.stroke(p, with: .color(m == 0.0 || m == 1.0 ? theme.ruleStrong.opacity(0.65) : theme.gridLine), lineWidth: 1)
-                    }
-
-                    // Center lane divider when comparing A/B in non-pendulum modes
-                    if viewModel.compareEnabled && !isPendulum {
-                        var div = Path()
-                        div.move(to: CGPoint(x: 0, y: trackH * 0.585))
-                        div.addLine(to: CGPoint(x: size.width, y: trackH * 0.585))
-                        ctx.stroke(div, with: .color(theme.ruleStrong.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    }
-
-                    // Target vertical dashed pin (exact x = sim.target coordinate)
-                    var tgt = Path()
-                    tgt.move(to: CGPoint(x: targetX, y: 28))
-                    tgt.addLine(to: CGPoint(x: targetX, y: trackH - 4))
-                    ctx.stroke(tgt, with: .color(theme.accent.opacity(0.82)), style: StrokeStyle(lineWidth: 1.3, dash: [4, 3]))
-
                     if isPendulum {
-                        // Articulated horological balance-wheel arc & pivot struts
-                        let pivotAX = w * 0.34
+                        // Articulated horological balance-wheel arc & pivot struts (no linear grid clutter!)
+                        let pivotAX = viewModel.compareEnabled ? w * 0.34 : w * 0.50
                         let pivotBX = w * 0.68
                         let pivotY: CGFloat = 34
                         let armLen = max(62, trackH - 58)
 
-                        // Arc guide for A
-                        drawPendulumArm(ctx: &ctx, pivot: CGPoint(x: pivotAX, y: pivotY), armLen: armLen, position: sim.positionA, color: theme.accent, isPrimary: true)
+                        drawPendulumArm(ctx: &ctx, pivot: CGPoint(x: pivotAX, y: pivotY), armLen: armLen, position: sim.positionA, target: sim.target, color: theme.accent, isPrimary: true)
                         if viewModel.compareEnabled {
-                            drawPendulumArm(ctx: &ctx, pivot: CGPoint(x: pivotBX, y: pivotY), armLen: armLen, position: sim.positionB, color: theme.ghost, isPrimary: false)
+                            drawPendulumArm(ctx: &ctx, pivot: CGPoint(x: pivotBX, y: pivotY), armLen: armLen, position: sim.positionB, target: sim.target, color: theme.ghost, isPrimary: false)
                         }
                     } else {
+                        let marks: [Double] = spanForOne < 240 ? [0.0, 0.50, 1.0] : [0.0, 0.25, 0.50, 0.75, 1.0, 1.20]
+                        for m in marks {
+                            let mx = travelOriginX + CGFloat(m) * spanForOne
+                            guard mx >= 8 && mx <= size.width - 8 else { continue }
+                            var p = Path()
+                            p.move(to: CGPoint(x: mx, y: 0))
+                            p.addLine(to: CGPoint(x: mx, y: trackH))
+                            ctx.stroke(p, with: .color(m == 0.0 || m == 1.0 ? theme.ruleStrong.opacity(0.65) : theme.gridLine), lineWidth: 1)
+                        }
+
+                        // Center lane divider when comparing A/B
+                        if viewModel.compareEnabled {
+                            var div = Path()
+                            div.move(to: CGPoint(x: 0, y: trackH * 0.585))
+                            div.addLine(to: CGPoint(x: size.width, y: trackH * 0.585))
+                            ctx.stroke(div, with: .color(theme.ruleStrong.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        }
+
+                        // Target vertical dashed pin (exact x = sim.target coordinate)
+                        var tgt = Path()
+                        tgt.move(to: CGPoint(x: targetX, y: 28))
+                        tgt.addLine(to: CGPoint(x: targetX, y: trackH - 4))
+                        ctx.stroke(tgt, with: .color(theme.accent.opacity(0.82)), style: StrokeStyle(lineWidth: 1.3, dash: [4, 3]))
+
                         // Motion trail A
                         let endAX = posAX
                         let startAX = min(originX, endAX)
@@ -109,6 +108,7 @@ struct KineticTrackView: View {
                         .font(HorologyTypography.axis)
                         .foregroundColor(theme.inkSecondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(theme.background)
@@ -119,11 +119,12 @@ struct KineticTrackView: View {
 
                     HStack(spacing: 5) {
                         Circle().fill(theme.accent).frame(width: 5.5, height: 5.5)
-                        Text(String(format: "target x = %.2f", sim.target))
+                        Text(String(format: isPendulum ? "target %.0f°" : "target x = %.2f", isPendulum ? (-35.5 + sim.target * 71.0) : sim.target))
                             .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
                             .foregroundColor(theme.accent)
                             .lineLimit(1)
                     }
+                    .fixedSize()
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(theme.accentSoft)
@@ -134,7 +135,7 @@ struct KineticTrackView: View {
                 .padding(.top, 9)
 
                 if isPendulum {
-                    let pivotAX = w * 0.34
+                    let pivotAX = viewModel.compareEnabled ? w * 0.34 : w * 0.50
                     let pivotBX = w * 0.68
                     let pivotY: CGFloat = 34
                     let armLen = max(62, trackH - 58)
@@ -193,24 +194,46 @@ struct KineticTrackView: View {
                     )
                 }
 
-                // Bottom millimeter vernier ruler aligned EXACTLY to grid marks
+                // Bottom ruler: angular dial in Pendulum mode, coordinate vernier ruler otherwise
                 VStack(spacing: 0) {
                     Spacer()
-                    ZStack(alignment: .leading) {
-                        theme.background.opacity(0.92)
-                        Rectangle().fill(theme.rule).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
-                        ForEach([(0.0, "0.00"), (0.25, "0.25"), (0.50, "0.50"), (0.75, "0.75"), (1.0, "1.00 TARGET"), (1.20, "1.20")], id: \.0) { mark, label in
-                            let mx = travelOriginX + CGFloat(mark) * spanForOne
-                            if mx >= 18 && mx <= w - 18 {
-                                Text(label)
-                                    .font(.system(size: 9, weight: mark == 1.0 ? .semibold : .regular, design: .monospaced))
-                                    .foregroundColor(mark == 1.0 ? theme.accent : theme.inkTertiary)
-                                    .fixedSize()
-                                    .position(x: mx, y: rulerH * 0.52)
+                    if isPendulum {
+                        HStack {
+                            Text("-35° ORIGIN")
+                            Spacer()
+                            Text("0° VERTICAL")
+                            Spacer()
+                            Text("+35° TARGET")
+                                .foregroundColor(theme.accent)
+                        }
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundColor(theme.inkTertiary)
+                        .padding(.horizontal, 24)
+                        .frame(height: rulerH)
+                        .background(theme.background.opacity(0.92))
+                        .overlay(alignment: .top) {
+                            Rectangle().fill(theme.rule).frame(height: 1)
+                        }
+                    } else {
+                        let rulerMarks: [(Double, String)] = spanForOne < 240
+                            ? [(0.0, "0.00"), (0.50, "0.50"), (1.0, "1.00")]
+                            : [(0.0, "0.00"), (0.25, "0.25"), (0.50, "0.50"), (0.75, "0.75"), (1.0, "1.00 TARGET"), (1.20, "1.20")]
+                        ZStack(alignment: .leading) {
+                            theme.background.opacity(0.92)
+                            Rectangle().fill(theme.rule).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
+                            ForEach(rulerMarks, id: \.0) { mark, label in
+                                let mx = travelOriginX + CGFloat(mark) * spanForOne
+                                if mx >= 24 && mx <= w - 24 {
+                                    Text(label)
+                                        .font(.system(size: 9, weight: mark == 1.0 ? .semibold : .regular, design: .monospaced))
+                                        .foregroundColor(mark == 1.0 ? theme.accent : theme.inkTertiary)
+                                        .fixedSize()
+                                        .position(x: mx, y: rulerH * 0.52)
+                                }
                             }
                         }
+                        .frame(height: rulerH)
                     }
-                    .frame(height: rulerH)
                 }
             }
             .frame(width: w, height: h)
@@ -233,6 +256,7 @@ struct KineticTrackView: View {
         pivot: CGPoint,
         armLen: CGFloat,
         position: Double,
+        target: Double,
         color: Color,
         isPrimary: Bool
     ) {
@@ -240,7 +264,18 @@ struct KineticTrackView: View {
         let endAngle = Angle.radians(Double.pi * 0.5 + 0.62)
         var arc = Path()
         arc.addArc(center: pivot, radius: armLen, startAngle: startAngle, endAngle: endAngle, clockwise: false)
-        ctx.stroke(arc, with: .color(color.opacity(0.22)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+        ctx.stroke(arc, with: .color(color.opacity(0.24)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+
+        // Subtle brass tick marks at origin (0.0), mid (0.5), and target on the arc
+        for (mark, isTgt) in [(0.0, false), (0.5, false), (target, true)] {
+            let tAngle = -0.62 + mark * 1.24
+            let inner = CGPoint(x: pivot.x + sin(tAngle) * (armLen - 7), y: pivot.y + cos(tAngle) * (armLen - 7))
+            let outer = CGPoint(x: pivot.x + sin(tAngle) * (armLen + 7), y: pivot.y + cos(tAngle) * (armLen + 7))
+            var tick = Path()
+            tick.move(to: inner)
+            tick.addLine(to: outer)
+            ctx.stroke(tick, with: .color(isTgt ? theme.accent : theme.brass.opacity(0.65)), lineWidth: isTgt ? 2.0 : 1.2)
+        }
 
         let theta = -0.62 + position * 1.24
         let bob = CGPoint(x: pivot.x + sin(theta) * armLen, y: pivot.y + cos(theta) * armLen)
@@ -284,7 +319,7 @@ struct KineticTrackView: View {
         idiom: SpecimenIdiom
     ) -> some View {
         let speedStretch = CGFloat(min(10.0, abs(velocity) * 1.4))
-        let baseW: CGFloat = (idiom == .pill) ? 186 + speedStretch : 184
+        let baseW: CGFloat = (idiom == .pill) ? 198 + speedStretch : 196
         let baseH: CGFloat = (idiom == .sheet) ? 58 : (idiom == .pill ? 44 : 50)
         let radius: CGFloat = {
             switch idiom {
@@ -335,7 +370,7 @@ struct KineticTrackView: View {
                         Text("\(tag) · \(name)")
                             .font(.system(size: 9, weight: .semibold, design: .monospaced))
                             .lineLimit(1)
-                            .fixedSize()
+                            .truncationMode(.tail)
                             .foregroundColor(isPrimary ? (theme.isDark ? theme.accent : Color(hex: 0xFAF8F3).opacity(0.78)) : theme.ghost)
                     }
                     Text(String(format: "x = %.3f", position))
@@ -344,7 +379,7 @@ struct KineticTrackView: View {
                         .fixedSize()
                         .foregroundColor(textColor)
                 }
-                Spacer(minLength: 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(String(format: "v %+.2f", velocity))
                         .font(.system(size: 10, weight: .medium, design: .monospaced).monospacedDigit())
@@ -354,6 +389,7 @@ struct KineticTrackView: View {
                     Text(idiom.rawValue.uppercased())
                         .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                         .lineLimit(1)
+                        .fixedSize()
                         .foregroundColor(textColor.opacity(0.55))
                 }
             }
@@ -370,6 +406,6 @@ struct KineticTrackView: View {
     private func shortName(_ name: String) -> String {
         let cleaned = name.replacingOccurrences(of: ".mov", with: "").replacingOccurrences(of: ".mp4", with: "")
         let up = cleaned.uppercased()
-        return up.count > 10 ? String(up.prefix(10)) : up
+        return up.count > 14 ? String(up.prefix(14)) : up
     }
 }

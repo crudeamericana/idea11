@@ -70,6 +70,7 @@ final class SpringSimulation {
         positionB = 0.0
         velocityB = startVB
         elapsedTime = 0.0
+        interruptCount = 0
         crossingCount = 0
         isScrubbing = false
         prevRelA = -1.0
@@ -142,6 +143,8 @@ final class SpringSimulation {
         stopTimer()
         isAnimating = false
         isScrubbing = true
+        interruptCount = 0
+        phaseTrailA.removeAll()
         activeParamsA = paramsA
         activeParamsB = paramsB
         let horizon = SpringSolver.recommendedHorizon(for: paramsA)
@@ -185,6 +188,11 @@ final class SpringSimulation {
         }
     }
 
+    func pause() {
+        isAnimating = false
+        stopTimer()
+    }
+
     func reset(paramsA: SpringParameters, paramsB: SpringParameters) {
         stopTimer()
         isAnimating = false
@@ -195,11 +203,17 @@ final class SpringSimulation {
         refreshStaticPose(paramsA: paramsA, paramsB: paramsB)
     }
 
-    /// Deterministic advance used by QA frame-sequence capture & tests.
+    /// Deterministic advance used by QA frame-sequence capture & tests. Substeps cleanly for curved phase trails.
     func advance(dt: Double) {
         guard isAnimating else { return }
-        elapsedTime += dt * playbackSpeed
-        evaluateStep()
+        let total = max(0.0, dt * playbackSpeed)
+        let steps = max(1, Int(ceil(total / (1.0 / 120.0))))
+        let stepDt = total / Double(steps)
+        for _ in 0..<steps {
+            guard isAnimating else { break }
+            elapsedTime += stepDt
+            evaluateStep()
+        }
     }
 
     var normalizedEnergy: Double {
