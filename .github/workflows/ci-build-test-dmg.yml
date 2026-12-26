@@ -45,7 +45,14 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
 
+      - name: Configure Metal error mode for paravirtual runner
+        run: |
+          defaults write -g METAL_ERROR_MODE -int 3
+          launchctl setenv METAL_ERROR_MODE 3
+
       - name: Run unit tests (EscapementTests)
+        env:
+          METAL_ERROR_MODE: "3"
         run: |
           xcodebuild test \
             -project Escapement.xcodeproj \
@@ -56,6 +63,8 @@ jobs:
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
       - name: Standalone real app launch & desktop screenshot
+        env:
+          METAL_ERROR_MODE: "3"
         run: |
           mkdir -p qa_output
           APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
@@ -66,12 +75,15 @@ jobs:
           echo "LIVE_PID=$PID"
           ps -o pid,%cpu,rss,comm -p "$PID" | tee qa_output/idle_metrics.txt
           screencapture -x qa_output/00_live_desktop_launch.png
-          sleep 3
+          sleep 4
+          pgrep -x Escapement >/dev/null || (echo "APP_EXITED_EARLY" && exit 1)
           ps -o pid,%cpu,rss,comm -p "$PID" | tee -a qa_output/idle_metrics.txt
           osascript -e 'tell application "Escapement" to quit' || kill "$PID" || true
           sleep 1
 
       - name: Run headless QA screenshot & stress suite
+        env:
+          METAL_ERROR_MODE: "3"
         run: |
           APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
           "$APP/Contents/MacOS/Escapement" --qa-suite "$PWD/qa_output"
@@ -84,6 +96,9 @@ jobs:
           cp -R "$APP" dmg_stage/
           ln -s /Applications dmg_stage/Applications
           hdiutil create -volname "Escapement" -srcfolder dmg_stage -ov -format UDZO dist/Escapement-1.0.0-universal.dmg
+          ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Escapement-1.0.0-universal.app.zip
+          (cd dist && shasum -a 256 Escapement-1.0.0-universal.dmg Escapement-1.0.0-universal.app.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
           # Verify DMG mounts cleanly and contains Escapement.app
           MOUNT_DIR=$(mktemp -d)
           hdiutil attach dist/Escapement-1.0.0-universal.dmg -mountpoint "$MOUNT_DIR" -nobrowse -quiet

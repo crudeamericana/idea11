@@ -12,6 +12,11 @@ struct ScopeUniforms {
 }
 
 struct MetalScopeBackdrop: NSViewRepresentable {
+    static var isHardwareMetalAvailable: Bool {
+        guard let dev = MTLCreateSystemDefaultDevice() else { return false }
+        return !dev.name.localizedCaseInsensitiveContains("paravirtual")
+    }
+
     let isDark: Bool
     let energy: Double
     let zeta: Double

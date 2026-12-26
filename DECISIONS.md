@@ -25,3 +25,13 @@
   1. Run CI builds, tests, real-window screenshot rounds, and Universal Binary (`arm64` + `x86_64`) `.dmg` packaging on **`macos-15-intel`**.
   2. Download the prebuilt official **`xcodegen` release zip** via `curl` in ~2 seconds (never `brew install xcodegen`), and commit the generated `Escapement.xcodeproj` to the repository so anyone on macOS can open it directly in Xcode.
   3. Always verify rendered scopes and curves visually on actual `macos-15-intel` window screenshots (not headless Metal `.shared` readbacks!). Prefer high-precision GPU-accelerated SwiftUI `Canvas` (backed by Core Animation / Metal via `drawingGroup` where helpful) and/or properly synchronized Metal (`MTKView` / `.managed` + `synchronize`) verified against real screenshots.
+
+## Decision 5: `METAL_ERROR_MODE=3` on `macos-15-intel` CI Runners & Honest Hardware Metal Gate
+- **Context:** In CI run `51909679433`, the Universal Release `.app` built cleanly with zero warnings, while `EscapementTests` crashed at launch inside Apple's `MTLLoader` with `Target device architecture is nil` (`actions/runner-images#15251`, caused by `AppleParavirtGPUMetal.bundle` on GitHub's `macos-15-intel` image lacking `targetDeviceArchitecture` when SwiftUI `Canvas` loads a system binary archive).
+- **Choice:** Configure `METAL_ERROR_MODE=3` only inside the CI runner environment (`defaults write -g`, `launchctl setenv`, and step `env:`) — never altering production app code or disabling GPU rendering on user Macs. In the app itself, `MetalScopeBackdrop.isHardwareMetalAvailable` checks that the default `MTLDevice` is not a paravirtual device so hardware Macs run the live Metal shader backdrop while paravirtual VMs use the matching `RadialGradient` fallback and label it truthfully (`120 Hz`).
+- **Contingency:** If Round 1 screenshots reveal blank `Canvas` plots on `macos-15-intel`, replace SwiftUI `Canvas` calls with a Retina-sharp CoreGraphics `NSViewRepresentable` (`CGCanvasView`).
+
+## Decision 6: Scoped Local Key Monitor for Bare Single-Key Bench Shortcuts
+- **Context:** Unmodified menu `.keyboardShortcut` bindings in macOS AppKit/SwiftUI (`Space`, `s`, `b`, `m`, `h`, `i`, arrow keys) intercept text input inside `TextField` controls globally across all tabs and alerts.
+- **Choice:** Keep proper modified shortcuts (`⌘↩`, `⌥←/→`, `⇧⌥←/→`, `⌥S/B/M/H/I`) in the `Motion` menu bar so every action stays discoverable in menus and VoiceOver, and add a lightweight local `NSEvent` `.keyDown` monitor in `AppDelegate` that handles bare single-key bench shortcuts only when no modifier is pressed, no sheet is attached, `viewModel.mode == .bench`, and `firstResponder` is not an `NSTextView`.
+

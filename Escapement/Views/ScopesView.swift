@@ -34,7 +34,7 @@ private struct DisplacementScopeCard: View {
                     .tracking(0.6)
                     .foregroundColor(theme.inkSecondary)
                 Spacer()
-                Text(String(format: "METAL · 0.0–%.2fs", horizon))
+                Text(String(format: "%@ · 0.0–%.2fs", MetalScopeBackdrop.isHardwareMetalAvailable ? "METAL" : "120 Hz", horizon))
                     .font(HorologyTypography.sectionLabel.monospacedDigit())
                     .foregroundColor(theme.accent)
             }
@@ -67,16 +67,24 @@ private struct DisplacementScopeCard: View {
                 let playY = yPx(playVal)
 
                 ZStack(alignment: .topLeading) {
-                    // Subtle warm/obsidian drafting radial depth
-                    RadialGradient(
-                        colors: [
-                            theme.accent.opacity(theme.isDark ? 0.075 : 0.03),
-                            Color.clear
-                        ],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: max(geo.size.width, geo.size.height) * 0.6
-                    )
+                    // Use live Metal shader backdrop on hardware GPUs; clean RadialGradient fallback on paravirtual/software GPUs
+                    if MetalScopeBackdrop.isHardwareMetalAvailable {
+                        MetalScopeBackdrop(
+                            isDark: theme.isDark,
+                            energy: min(1.0, abs(viewModel.simulation.velocityA) / 6.0),
+                            zeta: metrics.dampingRatio
+                        )
+                    } else {
+                        RadialGradient(
+                            colors: [
+                                theme.accent.opacity(theme.isDark ? 0.075 : 0.03),
+                                Color.clear
+                            ],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: max(geo.size.width, geo.size.height) * 0.6
+                        )
+                    }
 
                     Canvas { ctx, _ in
                         // Horizontal gridlines

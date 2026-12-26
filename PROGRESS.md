@@ -1,6 +1,6 @@
 # Progress
 
-**Status:** Phase 1 & Phase 2 Complete — Ready for Phase 3 (Native Swift App Build, Xcode Project, Automated Tests, Screenshot Polish Rounds & DMG)
+**Status:** Phase 1, Phase 2 & Phase 3 Complete — Entering Phase 4 Round 1 (CI Test, Real App Launch, Screenshot & Polish Rounds)
 
 ## Real macOS Preflight Results (`macos-15-intel`, run `51907116203`)
 
@@ -9,10 +9,10 @@
 | macOS | **OK** | `15.8.3 (Build 24H241)` (`x86_64`, `Macmini6,2`) |
 | Xcode / Swift / Metal | **OK** | Xcode `16.4 (16F6)`, Apple Swift `6.1.2`, Apple Metal `32023.620` |
 | Disk / RAM | **OK** | `104Gi` free disk, `14.00 GB` RAM |
-| Metal GPU | **OK (note)** | `Apple Paravirtual device`, `METAL_HEADLESS=false`; offscreen `.shared` texture readback returned zeros without blit sync — Phase 3 uses Core Animation/SwiftUI `Canvas` + real window screenshot verification |
+| Metal GPU | **OK (note)** | `Apple Paravirtual device`, `METAL_HEADLESS=false`; offscreen `.shared` texture readback returned zeros without blit sync — app uses `MetalScopeBackdrop` on hardware GPUs and `RadialGradient` fallback on paravirtual VMs |
 | Native Window Capture | **OK** | `preflight_window.png` (`640×400`) rendered razor-sharp |
 | `screencapture -x` | **OK** | Captured real macOS desktop, menu bar, and Dock (`screencapture_test.png`) |
-| Packaging Tools | **OK** | `hdiutil`, `codesign`, `osascript`, `iconutil`, `xcodegen` (`2.49.1` — download prebuilt zip in CI instead of `brew install` which takes ~8 min on Intel) |
+| Packaging Tools | **OK** | `hdiutil`, `codesign`, `osascript`, `iconutil`, `xcodegen` (`2.42.0` prebuilt zip in CI) |
 
 ## Phase 1 Summary — **Complete** (`UNIQUENESS.md`)
 - 36 raw ideas generated (pushing past the obvious first 10).
@@ -36,8 +36,12 @@
   - `design/icon/AppIcon-1024.png`, `design/icon/dock_preview.png`
   - `Escapement/Resources/Assets.xcassets/AppIcon.appiconset/` (10 PNGs + `Contents.json`).
 
-## What Is Next (Phase 3 & Phase 4)
-1. Build native Swift (`SwiftUI` + `AppKit` + `AVFoundation` + `CoreVideo` + `AVAudioEngine`) app in `Escapement/` with `project.yml` -> `Escapement.xcodeproj`.
-2. Build signature moment first (dual-lane interruptible kinetic track, analytical phase portrait + displacement scopes, vernier sliders, Force Touch haptics, procedural mechanical clicks, video reverse-engineering pipeline, built-in sample clip analyzer, local Library, 5-format code export incl. AI Motion Spec).
-3. Write comprehensive unit tests (`EscapementTests/`).
-4. Run 5+ full CI build/test/screenshot/frame-sequence polish rounds on `macos-15-intel`, inspect every real screenshot critically, log & fix issues in `ISSUES.md`, perform Apple-designer & first-time-user reviews, build final Universal `.app` & `.dmg`, and finish with clean-checkout verification + `README.md` + `NEEDS_HUMAN.md`.
+## Phase 3 Summary — **Complete** (`Escapement/`, `EscapementTests/`)
+- Built pure Swift 6 native macOS app (`SWIFT_TREAT_WARNINGS_AS_ERRORS=YES`, `SWIFT_STRICT_CONCURRENCY=complete`, Universal `arm64 + x86_64`).
+- Universal Release `Escapement.app` compiled with **zero warnings** and passed `codesign --verify --deep --strict` (run `51909679433`).
+- Pre-Round-1 fixes applied (`ISS-001` CI `METAL_ERROR_MODE=3`, `ISS-002` scoped bare key monitor so TextFields aren't hijacked, `ISS-003` honest hardware Metal backdrop gate).
+
+## Phase 4 Status — **In Progress**
+- **Round 1:** Pushing pre-round fixes and running full CI (`EscapementTests`, standalone launch + idle metrics, `--qa-suite` screenshots/animation frames/stress, DMG + app.zip + SHA256SUMS).
+- **Remaining:** Visual audit of Round 1, Round 2 (fixes + expressive idioms + live interrupted phase trail + expanded tests/QA captures), Round 3 (Apple designer 10-point critique), Round 4 (first-time user review + live interaction check), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+

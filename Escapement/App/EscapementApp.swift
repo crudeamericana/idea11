@@ -55,56 +55,56 @@ struct EscapementApp: App {
                 Button("Interrupt / Toggle Target") {
                     viewModel.interruptOrReplay()
                 }
-                .keyboardShortcut(.space, modifiers: [])
+                .keyboardShortcut(.return, modifiers: [.command])
 
                 Divider()
 
                 Button("Step Backward 1 Frame") {
                     viewModel.simulation.stepFrame(deltaFrames: -1, paramsA: viewModel.paramsA, paramsB: viewModel.paramsB)
                 }
-                .keyboardShortcut(.leftArrow, modifiers: [])
+                .keyboardShortcut(.leftArrow, modifiers: [.option])
 
                 Button("Step Forward 1 Frame") {
                     viewModel.simulation.stepFrame(deltaFrames: 1, paramsA: viewModel.paramsA, paramsB: viewModel.paramsB)
                 }
-                .keyboardShortcut(.rightArrow, modifiers: [])
+                .keyboardShortcut(.rightArrow, modifiers: [.option])
 
                 Button("Jump Backward 10 Frames") {
                     viewModel.simulation.stepFrame(deltaFrames: -10, paramsA: viewModel.paramsA, paramsB: viewModel.paramsB)
                 }
-                .keyboardShortcut(.leftArrow, modifiers: [.shift])
+                .keyboardShortcut(.leftArrow, modifiers: [.option, .shift])
 
                 Button("Jump Forward 10 Frames") {
                     viewModel.simulation.stepFrame(deltaFrames: 10, paramsA: viewModel.paramsA, paramsB: viewModel.paramsB)
                 }
-                .keyboardShortcut(.rightArrow, modifiers: [.shift])
+                .keyboardShortcut(.rightArrow, modifiers: [.option, .shift])
 
                 Divider()
 
                 Button("Cycle Playback Speed") {
                     viewModel.simulation.cyclePlaybackSpeed()
                 }
-                .keyboardShortcut("s", modifiers: [])
+                .keyboardShortcut("s", modifiers: [.option])
 
                 Button("Toggle A/B Race Ghost") {
                     viewModel.compareEnabled.toggle()
                 }
-                .keyboardShortcut("b", modifiers: [])
+                .keyboardShortcut("b", modifiers: [.option])
 
                 Button("Toggle Escapement Audio Ticks") {
                     viewModel.audioEnabled.toggle()
                 }
-                .keyboardShortcut("m", modifiers: [])
+                .keyboardShortcut("m", modifiers: [.option])
 
                 Button("Toggle Force Touch Haptics") {
                     viewModel.hapticsEnabled.toggle()
                 }
-                .keyboardShortcut("h", modifiers: [])
+                .keyboardShortcut("h", modifiers: [.option])
 
                 Button("Cycle Specimen Idiom") {
                     viewModel.cycleIdiom()
                 }
-                .keyboardShortcut("i", modifiers: [])
+                .keyboardShortcut("i", modifiers: [.option])
 
                 Divider()
 
@@ -146,13 +146,75 @@ struct EscapementApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var viewModel: BenchViewModel?
+    private var keyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installLocalKeyMonitor()
         let args = CommandLine.arguments
         if let idx = args.firstIndex(of: "--qa-suite"), idx + 1 < args.count {
             let outputDir = args[idx + 1]
             Task { @MainActor in
                 await QARunner.runSuite(outputDir: outputDir)
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let monitor = keyMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyMonitor = nil
+        }
+    }
+
+    private func installLocalKeyMonitor() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, let vm = self.viewModel else { return event }
+                let mods = event.modifierFlags.intersection([.command, .control, .option])
+                guard mods.isEmpty else { return event }
+                guard NSApp.keyWindow?.attachedSheet == nil else { return event }
+                if NSApp.keyWindow?.firstResponder is NSTextView {
+                    return event
+                }
+                guard vm.mode == .bench else { return event }
+
+                let shiftHeld = event.modifierFlags.contains(.shift)
+                switch event.keyCode {
+                case 49: // Space
+                    vm.interruptOrReplay()
+                    return nil
+                case 123: // Left arrow
+                    vm.simulation.stepFrame(deltaFrames: shiftHeld ? -10 : -1, paramsA: vm.paramsA, paramsB: vm.paramsB)
+                    return nil
+                case 124: // Right arrow
+                    vm.simulation.stepFrame(deltaFrames: shiftHeld ? 10 : 1, paramsA: vm.paramsA, paramsB: vm.paramsB)
+                    return nil
+                default:
+                    break
+                }
+
+                guard !shiftHeld, let chars = event.charactersIgnoringModifiers?.lowercased() else {
+                    return event
+                }
+                switch chars {
+                case "b":
+                    vm.compareEnabled.toggle()
+                    return nil
+                case "m":
+                    vm.audioEnabled.toggle()
+                    return nil
+                case "h":
+                    vm.hapticsEnabled.toggle()
+                    return nil
+                case "s":
+                    vm.simulation.cyclePlaybackSpeed()
+                    return nil
+                case "i":
+                    vm.cycleIdiom()
+                    return nil
+                default:
+                    return event
+                }
             }
         }
     }
