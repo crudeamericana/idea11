@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1440px; height: 900px; overflow: hidden;
+    background: #FAF9F6; color: #18181B;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  }
+  .page { width: 1440px; height: 900px; display: flex; flex-direction: column; padding: 28px 44px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 20px; border-bottom: 1px solid #E4E4E0;
+  }
+  .title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .pill { font-size: 12px; color: #52525B; border: 1px solid #DFDFDA; padding: 5px 12px; border-radius: 999px; background: #fff; }
+  .hero { flex: 1; display: grid; grid-template-columns: 1fr 290px; gap: 48px; padding-top: 32px; min-height: 0; }
+  .canvas-col { display: flex; flex-direction: column; gap: 28px; }
+  .caption { display: flex; align-items: baseline; justify-content: space-between; }
+  .big-title { font-size: 40px; font-weight: 300; letter-spacing: -0.03em; }
+  .big-sub { font-family: ui-monospace, monospace; font-size: 12px; color: #71717A; }
+  .track {
+    height: 110px; position: relative; border-bottom: 1px solid #18181B;
+    display: flex; align-items: center;
+  }
+  .block {
+    position: absolute; left: 620px; width: 180px; height: 66px; border-radius: 4px;
+    background: #1D4ED8; color: #fff; padding: 14px 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .side {
+    border-left: 1px solid #E4E4E0; padding-left: 36px;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+  .row { border-bottom: 1px solid #E8E8E4; padding-bottom: 12px; }
+  .row-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #71717A; }
+  .row-v { font-family: ui-monospace, monospace; font-size: 26px; font-weight: 400; margin-top: 4px; }
+  .bar { height: 2px; background: #E4E4E0; margin-top: 10px; position: relative; }
+  .bar i { position: absolute; left: 0; top: -1px; height: 4px; background: #1D4ED8; }
+  .foot { margin-top: auto; font-family: ui-monospace, monospace; font-size: 11.5px; color: #3F3F46; background: #F1F0EC; padding: 14px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span class="title">Escapement</span>
+      <span class="pill">Dir 3 · Kyoto Architectural Grid</span>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <span class="pill">Bench</span>
+      <span class="pill">Video Fit</span>
+      <span class="pill" style="background:#18181B;color:#fff;border-color:#18181B;">Copy SwiftUI</span>
+    </div>
+  </header>
+  <div class="hero">
+    <div class="canvas-col">
+      <div class="caption">
+        <div class="big-title">Detent Snap</div>
+        <div class="big-sub">0.42 s · +0.28 bounce · ζ 0.72</div>
+      </div>
+      <div class="track">
+        <div style="width:100%;height:1px;background:#E4E4E0;"></div>
+        <div style="position:absolute;left:580px;height:100%;width:1px;background:#1D4ED8;opacity:0.35;"></div>
+        <div class="block">
+          <span style="font-size:10px;opacity:0.75;letter-spacing:0.1em;">SPECIMEN</span>
+          <span style="font-family:ui-monospace,monospace;font-size:13px;">1.038</span>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <svg viewBox="0 0 980 420" width="100%" height="100%">
+          <g stroke="#EAEAE6" stroke-width="1">
+            <line x1="0" y1="110" x2="980" y2="110"/><line x1="0" y1="220" x2="980" y2="220"/>
+            <line x1="0" y1="330" x2="980" y2="330"/><line x1="245" y1="20" x2="245" y2="390"/>
+            <line x1="490" y1="20" x2="490" y2="390"/><line x1="735" y1="20" x2="735" y2="390"/>
+          </g>
+          <path d="M20,330 C120,315 170,115 248,68 C312,30 375,78 440,124 C500,152 575,112 650,110 L960,110" fill="none" stroke="#1D4ED8" stroke-width="2.5"/>
+          <path d="M20,330 C140,320 230,155 390,114 C500,110 700,110 960,110" fill="none" stroke="#A1A1AA" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <circle cx="292" cy="54" r="5" fill="#1D4ED8"/>
+          <text x="308" y="58" font-family="ui-monospace, monospace" font-size="13" fill="#1D4ED8">+3.84% overshoot</text>
+        </svg>
+      </div>
+    </div>
+    <div class="side">
+      <div class="row">
+        <div class="row-k">Duration</div>
+        <div class="row-v">0.42 s</div>
+        <div class="bar"><i style="width:36%;"></i></div>
+      </div>
+      <div class="row">
+        <div class="row-k">Bounce</div>
+        <div class="row-v">+0.28</div>
+        <div class="bar"><i style="width:62%;"></i></div>
+      </div>
+      <div class="row">
+        <div class="row-k">Settling Time</div>
+        <div class="row-v">418 ms</div>
+      </div>
+      <div class="row">
+        <div class="row-k">Stiffness / Damping</div>
+        <div class="row-v" style="font-size:18px;">223.8 / 21.5</div>
+      </div>
+      <div class="foot">
+        Spring(duration: 0.42,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;bounce: 0.28)
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

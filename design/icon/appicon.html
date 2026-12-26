@@ -1,0 +1,151 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 1024px; background: transparent; overflow: hidden; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Subtle macOS Dock drop shadow -->
+    <filter id="dockShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/>
+    </filter>
+    <!-- Machined anodized titanium-obsidian outer chassis -->
+    <linearGradient id="outerMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#35363B"/>
+      <stop offset="48%" stop-color="#1C1D20"/>
+      <stop offset="100%" stop-color="#111214"/>
+    </linearGradient>
+    <!-- Inner bezel metallic sheen -->
+    <linearGradient id="bezelRing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5B5D64"/>
+      <stop offset="30%" stop-color="#2B2D32"/>
+      <stop offset="70%" stop-color="#1A1B1E"/>
+      <stop offset="100%" stop-color="#4A4C52"/>
+    </linearGradient>
+    <!-- Recessed watch dial enamel face (warm charcoal-ivory depth) -->
+    <radialGradient id="dialFace" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#23252A"/>
+      <stop offset="68%" stop-color="#151619"/>
+      <stop offset="100%" stop-color="#0E0F11"/>
+    </radialGradient>
+    <!-- Swiss vermilion needle glow -->
+    <linearGradient id="needleGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF784E"/>
+      <stop offset="100%" stop-color="#CF3B1A"/>
+    </linearGradient>
+    <!-- Brass jewel center cap -->
+    <radialGradient id="brassCap" cx="40%" cy="34%" r="66%">
+      <stop offset="0%" stop-color="#F2D799"/>
+      <stop offset="55%" stop-color="#C89C4B"/>
+      <stop offset="100%" stop-color="#7A5A20"/>
+    </radialGradient>
+    <!-- Harmonic damped spiral gradient -->
+    <linearGradient id="spiralGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E7E1D4" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#E7E1D4" stop-opacity="0.72"/>
+      <stop offset="85%" stop-color="#FF7A52" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#FF653A" stop-opacity="1.0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <!-- Soft continuous anodized top sheen -->
+    <linearGradient id="topSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <!-- Exact Apple-style continuous rounded squircle approximation inside 100px safe margin -->
+    <clipPath id="squircleClip">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
+    </clipPath>
+  </defs>
+
+  <!-- Squircle body with subtle outer rim highlight -->
+  <g filter="url(#dockShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#outerMetal)"/>
+  </g>
+  <g clip-path="url(#squircleClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#topSheen)"/>
+  </g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" ry="183.5" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3"/>
+
+  <!-- Outer milled bezel ring -->
+  <circle cx="512" cy="512" r="326" fill="url(#bezelRing)"/>
+  <circle cx="512" cy="512" r="312" fill="#0F1013"/>
+  <circle cx="512" cy="512" r="306" fill="url(#dialFace)" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+
+  <!-- Hairline crosshairs inside dial -->
+  <g stroke="rgba(232,226,214,0.10)" stroke-width="2">
+    <line x1="234" y1="512" x2="790" y2="512"/>
+    <line x1="512" y1="234" x2="512" y2="790"/>
+    <circle cx="512" cy="512" r="196" fill="none" stroke-dasharray="6 10"/>
+    <circle cx="512" cy="512" r="110" fill="none" stroke-dasharray="4 8"/>
+  </g>
+
+  <!-- 60 precision horology ticks generated mathematically via inline script -->
+  <g id="ticks"></g>
+
+  <!-- Analytical damped spring phase-portrait spiral (computed accurately in script!) -->
+  <path id="spiral" fill="none" stroke="url(#spiralGrad)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)"/>
+  <path id="spiralCore" fill="none" stroke="#FFF4EA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+
+  <!-- Swiss vermilion escapement needle pointing past zenith (showing slight playful overshoot!) -->
+  <g transform="translate(512 512) rotate(-26)">
+    <polygon points="0,-244 13,22 0,58 -13,22" fill="url(#needleGrad)"/>
+    <polygon points="0,-244 5,22 0,58" fill="rgba(255,255,255,0.22)"/>
+  </g>
+
+  <!-- Brass jewel pivot assembly -->
+  <circle cx="512" cy="512" r="36" fill="#0E0F11" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+  <circle cx="512" cy="512" r="26" fill="url(#brassCap)"/>
+  <circle cx="512" cy="512" r="9" fill="#18191C"/>
+  <circle cx="508" cy="508" r="2.5" fill="rgba(255,255,255,0.65)"/>
+
+  <script><![CDATA[
+    const ns = "http://www.w3.org/2000/svg";
+    const ticks = document.getElementById("ticks");
+    for (let i = 0; i < 60; i++) {
+      const ang = (i * 6 - 90) * Math.PI / 180;
+      const major = (i % 5 === 0);
+      const cardinal = (i % 15 === 0);
+      const rOuter = 290;
+      const rInner = cardinal ? 250 : (major ? 260 : 274);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", (512 + Math.cos(ang) * rInner).toFixed(1));
+      line.setAttribute("y1", (512 + Math.sin(ang) * rInner).toFixed(1));
+      line.setAttribute("x2", (512 + Math.cos(ang) * rOuter).toFixed(1));
+      line.setAttribute("y2", (512 + Math.sin(ang) * rOuter).toFixed(1));
+      line.setAttribute("stroke", cardinal ? "#FF6E45" : (major ? "#E8E2D6" : "rgba(232,226,214,0.34)"));
+      line.setAttribute("stroke-width", cardinal ? "7" : (major ? "4.5" : "2.2"));
+      line.setAttribute("stroke-linecap", "round");
+      ticks.appendChild(line);
+    }
+
+    // Damped harmonic phase portrait spiral converging to center (512, 512)
+    let d = "";
+    const zeta = 0.22;
+    const wn = 11.5;
+    const wd = wn * Math.sqrt(1 - zeta * zeta);
+    const steps = 240;
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * 1.48;
+      const env = Math.exp(-zeta * wn * t);
+      const x = env * Math.cos(wd * t - 0.55);
+      const y = env * Math.sin(wd * t - 0.55);
+      const px = 512 + x * 218;
+      const py = 512 - y * 218;
+      d += (i === 0 ? "M" : "L") + px.toFixed(1) + "," + py.toFixed(1) + " ";
+    }
+    document.getElementById("spiral").setAttribute("d", d);
+    document.getElementById("spiralCore").setAttribute("d", d);
+  ]]></script>
+</svg>
+</body>
+</html>

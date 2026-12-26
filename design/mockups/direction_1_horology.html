@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --bg: #F4F1EA;
+    --surface: #FAF8F3;
+    --surface-2: #ECE7DC;
+    --ink: #171614;
+    --ink-2: #5A554E;
+    --ink-3: #8C857A;
+    --rule: #D6CFC1;
+    --rule-strong: #BFB6A4;
+    --accent: #D44A27;
+    --accent-soft: rgba(212, 74, 39, 0.10);
+    --ghost: #2F6FD6;
+    --brass: #B0873E;
+    --mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1440px; height: 900px; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  .window {
+    width: 1440px; height: 900px;
+    display: flex; flex-direction: column;
+    background: var(--bg);
+  }
+  /* Unified macOS-style precision toolbar */
+  .toolbar {
+    height: 52px; padding: 0 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 12px; }
+  .lights { display: flex; gap: 8px; margin-right: 10px; }
+  .light { width: 12px; height: 12px; border-radius: 50%; border: 0.5px solid rgba(0,0,0,0.14); }
+  .l-red { background: #FF5F57; } .l-yel { background: #FEBC2E; } .l-grn { background: #28C840; }
+  .brand { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); }
+  .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-3); border-left: 1px solid var(--rule); padding-left: 10px; }
+  .seg {
+    display: inline-flex; background: var(--surface-2); border: 1px solid var(--rule);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; padding: 5px 14px; border-radius: 5px;
+    font-size: 12px; font-weight: 500; color: var(--ink-2); font-family: var(--sans);
+  }
+  .seg button.active {
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 1px 2px rgba(23,22,20,0.08);
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 6px; border: 1px solid var(--rule);
+    background: var(--bg); font-size: 11.5px; color: var(--ink-2); font-weight: 500;
+  }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .btn-primary {
+    padding: 6px 12px; border-radius: 6px; border: 0;
+    background: var(--ink); color: #FAF8F3; font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .kbd {
+    font-family: var(--mono); font-size: 10px; padding: 1px 4px; border-radius: 3px;
+    background: rgba(255,255,255,0.16); color: #ECE7DC;
+  }
+  .kbd-light {
+    font-family: var(--mono); font-size: 10px; padding: 1px 4px; border-radius: 3px;
+    border: 1px solid var(--rule); background: var(--surface); color: var(--ink-3);
+  }
+
+  /* Main 3-column workbench */
+  .main { flex: 1; display: grid; grid-template-columns: 248px 1fr 330px; min-height: 0; }
+
+  /* Left preset & history rail */
+  .left {
+    border-right: 1px solid var(--rule);
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    padding: 16px 14px;
+    gap: 18px;
+  }
+  .section-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+    margin-bottom: 8px; display: flex; justify-content: space-between;
+  }
+  .preset {
+    padding: 8px 10px; border-radius: 6px; margin-bottom: 4px;
+    display: flex; align-items: center; justify-content: space-between;
+    border: 1px solid transparent;
+  }
+  .preset.active {
+    background: var(--bg); border-color: var(--rule-strong);
+  }
+  .preset-name { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+  .preset-meta { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); margin-top: 2px; }
+  .drop-well {
+    margin-top: auto;
+    border: 1px dashed var(--rule-strong); border-radius: 8px;
+    padding: 14px 12px; background: var(--bg);
+    text-align: center;
+  }
+  .drop-title { font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  .drop-sub { font-size: 11px; color: var(--ink-2); line-height: 1.4; }
+
+  /* Center instrument canvas */
+  .center {
+    display: flex; flex-direction: column; min-width: 0;
+    background: var(--bg);
+  }
+  .stage-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 14px 24px 8px;
+  }
+  .stage-title { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+  .stage-readout {
+    font-family: var(--mono); font-size: 12px; color: var(--ink-2);
+    display: flex; gap: 18px;
+  }
+  .stage-readout strong { color: var(--ink); font-weight: 600; }
+
+  /* Live kinetic track */
+  .track-wrap {
+    margin: 4px 24px 14px;
+    border: 1px solid var(--rule); border-radius: 10px;
+    background: var(--surface);
+    position: relative; height: 188px; overflow: hidden;
+  }
+  .track-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(191,182,164,0.28) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(191,182,164,0.22) 1px, transparent 1px);
+    background-size: 48px 47px;
+  }
+  .ruler {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 24px;
+    border-top: 1px solid var(--rule);
+    background: rgba(244,241,234,0.75);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+    font-family: var(--mono); font-size: 9.5px; color: var(--ink-3);
+  }
+  .specimen-b {
+    position: absolute; left: 500px; top: 52px; width: 148px; height: 64px;
+    border-radius: 10px; border: 1.5px dashed var(--ghost);
+    background: rgba(47, 111, 214, 0.08);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--ghost);
+  }
+  .specimen-a {
+    position: absolute; left: 556px; top: 44px; width: 158px; height: 78px;
+    border-radius: 12px; background: var(--ink); color: #FAF8F3;
+    box-shadow: 0 14px 28px rgba(23,22,20,0.18), 0 2px 6px rgba(23,22,20,0.12);
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px;
+  }
+  .specimen-a .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 6px; }
+  .trail-line {
+    position: absolute; left: 68px; top: 82px; width: 492px; height: 2px;
+    background: linear-gradient(90deg, rgba(212,74,39,0.05), rgba(212,74,39,0.65));
+  }
+  .origin-pin {
+    position: absolute; left: 64px; top: 44px; width: 1px; height: 78px; background: var(--rule-strong);
+  }
+  .target-pin {
+    position: absolute; left: 520px; top: 30px; bottom: 24px; width: 1px;
+    border-left: 1px dashed var(--accent);
+  }
+  .target-lbl {
+    position: absolute; left: 526px; top: 14px; font-family: var(--mono); font-size: 10px; color: var(--accent); font-weight: 600;
+  }
+  .hint-pill {
+    position: absolute; left: 20px; top: 14px;
+    font-family: var(--mono); font-size: 10px; color: var(--ink-3);
+    background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 7px;
+  }
+
+  /* Lower twin scopes: displacement waveform + phase portrait */
+  .scopes {
+    flex: 1; display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px;
+    padding: 0 24px 16px; min-height: 0;
+  }
+  .scope-card {
+    border: 1px solid var(--rule); border-radius: 10px; background: var(--surface);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .scope-head {
+    height: 34px; padding: 0 14px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
+  }
+  .scope-head .tag { color: var(--accent); font-weight: 600; }
+  .scope-body { flex: 1; position: relative; padding: 10px; }
+
+  /* Telemetry footer strip */
+  .telemetry {
+    height: 54px; margin: 0 24px 18px;
+    border: 1px solid var(--rule); border-radius: 8px; background: var(--surface);
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+  }
+  .metric { padding: 0 16px; border-right: 1px solid var(--rule); }
+  .metric:last-child { border-right: 0; }
+  .metric-k { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  .metric-v { font-family: var(--mono); font-size: 14.5px; font-weight: 600; color: var(--ink); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .metric-v.accent { color: var(--accent); }
+
+  /* Right inspector: parameters + code export */
+  .right {
+    border-left: 1px solid var(--rule);
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    padding: 16px 18px; gap: 16px;
+  }
+  .param { margin-bottom: 14px; }
+  .param-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .param-name { font-size: 12px; font-weight: 500; color: var(--ink); }
+  .param-val { font-family: var(--mono); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .vernier {
+    height: 26px; border-radius: 5px; border: 1px solid var(--rule);
+    background: var(--bg); position: relative; overflow: hidden;
+  }
+  .vernier-ticks {
+    position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(to right, var(--rule-strong) 0 1px, transparent 1px 12px);
+    opacity: 0.65;
+  }
+  .vernier-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft);
+    border-right: 2px solid var(--accent);
+  }
+  .vernier-thumb {
+    position: absolute; top: 3px; bottom: 3px; width: 4px; border-radius: 2px;
+    background: var(--accent); transform: translateX(-2px);
+  }
+  .eq-box {
+    border: 1px solid var(--rule); border-radius: 7px; padding: 10px 12px;
+    background: var(--bg); display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .eq-row span { color: var(--ink-3); } .eq-row strong { color: var(--ink); float: right; }
+
+  .code-panel {
+    margin-top: auto;
+    border: 1px solid var(--rule-strong); border-radius: 8px;
+    overflow: hidden; background: #171614; color: #EAE4D8;
+  }
+  .code-tabs {
+    display: flex; border-bottom: 1px solid #2D2A26; background: #1E1C19;
+    padding: 0 6px; gap: 2px;
+  }
+  .code-tab {
+    font-family: var(--mono); font-size: 10px; padding: 7px 8px; color: #9E9689;
+  }
+  .code-tab.active { color: #FAF8F3; border-bottom: 2px solid var(--accent); }
+  pre {
+    padding: 12px; font-family: var(--mono); font-size: 11px; line-height: 1.55;
+    color: #EAE4D8; white-space: pre-wrap;
+  }
+  .kw { color: #F28B66; } .fn { color: #7EB3F5; } .num { color: #E2C07A; } .cm { color: #787268; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="toolbar">
+    <div class="tb-left">
+      <div class="lights"><span class="light l-red"></span><span class="light l-yel"></span><span class="light l-grn"></span></div>
+      <span class="brand">Escapement</span>
+      <span class="brand-sub">DIR 1 · WITSCHI HOROLOGY</span>
+    </div>
+    <div class="tb-center">
+      <div class="seg">
+        <button class="active">Bench</button>
+        <button>Reverse-Engineer</button>
+        <button>Library</button>
+      </div>
+    </div>
+    <div class="tb-right">
+      <span class="chip on">A/B Race <span class="kbd-light">B</span></span>
+      <span class="chip">Ticks On <span class="kbd-light">M</span></span>
+      <span class="chip">1× <span class="kbd-light">⇧</span></span>
+      <button class="btn-primary">Copy SwiftUI <span class="kbd">⇧⌘C</span></button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div>
+        <div class="section-label"><span>Motion Presets</span><span>12</span></div>
+        <div class="preset active">
+          <div><div class="preset-name">Detent Snap</div><div class="preset-meta">0.42s · +0.28 bounce</div></div>
+          <svg width="36" height="18"><path d="M2,15 C7,2 14,1 19,9 C23,14 28,9 34,9" fill="none" stroke="#D44A27" stroke-width="1.6"/></svg>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">Apple Smooth</div><div class="preset-meta">0.50s · 0.00 bounce</div></div>
+          <svg width="36" height="18"><path d="M2,15 C8,14 13,4 34,4" fill="none" stroke="#8C857A" stroke-width="1.4"/></svg>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">WatchOS Sheet</div><div class="preset-meta">0.48s · +0.18 bounce</div></div>
+          <svg width="36" height="18"><path d="M2,15 C8,2 16,3 23,8 C27,10 31,8 34,8" fill="none" stroke="#8C857A" stroke-width="1.4"/></svg>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">Dynamic Island</div><div class="preset-meta">0.56s · +0.34 bounce</div></div>
+          <svg width="36" height="18"><path d="M2,15 C6,1 13,1 18,10 C22,14 28,8 34,8" fill="none" stroke="#8C857A" stroke-width="1.4"/></svg>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">Heavy Drawer</div><div class="preset-meta">0.64s · -0.15 overdamp</div></div>
+          <svg width="36" height="18"><path d="M2,15 C10,14 18,6 34,5" fill="none" stroke="#8C857A" stroke-width="1.4"/></svg>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">Rubber Pill</div><div class="preset-meta">0.38s · +0.42 bounce</div></div>
+          <svg width="36" height="18"><path d="M2,15 C5,1 11,1 16,12 C20,15 24,5 29,9 L34,9" fill="none" stroke="#8C857A" stroke-width="1.4"/></svg>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Extracted Clips</span><span>2</span></div>
+        <div class="preset">
+          <div><div class="preset-name">dock-bounce.mov</div><div class="preset-meta">R² 0.9998 · 0.52s</div></div>
+        </div>
+        <div class="preset">
+          <div><div class="preset-name">sheet-pull.mp4</div><div class="preset-meta">R² 0.9991 · 0.41s</div></div>
+        </div>
+      </div>
+
+      <div class="drop-well">
+        <div class="drop-title">Drop Screen Recording</div>
+        <div class="drop-sub">Extracts exact SwiftUI spring &amp; bounce on-device via CoreVideo. <span class="kbd-light">⌘I</span></div>
+      </div>
+    </div>
+
+    <div class="center">
+      <div class="stage-header">
+        <div>
+          <div class="stage-title">Detent Snap</div>
+        </div>
+        <div class="stage-readout">
+          <span>ζ <strong>0.720</strong> (underdamped)</span>
+          <span>ω₀ <strong>14.96 rad/s</strong></span>
+          <span>overshoot <strong>+3.8%</strong></span>
+        </div>
+      </div>
+
+      <div class="track-wrap">
+        <div class="track-grid"></div>
+        <span class="hint-pill">Click or press Space to interrupt mid-flight</span>
+        <div class="origin-pin"></div>
+        <div class="target-pin"></div>
+        <div class="target-lbl">x = 1.00 target</div>
+        <div class="trail-line"></div>
+        <div class="specimen-b">
+          <span>B · Smooth</span><span>0.91×</span>
+        </div>
+        <div class="specimen-a">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;opacity:0.7;font-family:var(--mono);"><span class="dot"></span>SPECIMEN A</span>
+            <span style="font-size:10px;opacity:0.55;font-family:var(--mono);">120 Hz</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <span style="font-size:13px;font-weight:600;">x = 1.038</span>
+            <span style="font-size:10.5px;color:#F28B66;font-family:var(--mono);">v = -0.14</span>
+          </div>
+        </div>
+        <div class="ruler">
+          <span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00 (TARGET)</span><span>1.20</span>
+        </div>
+      </div>
+
+      <div class="scopes">
+        <div class="scope-card">
+          <div class="scope-head">
+            <span>DISPLACEMENT x(t) &amp; VELOCITY ENVELOPE</span>
+            <span class="tag">METAL · 0.0–1.0s</span>
+          </div>
+          <div class="scope-body">
+            <svg viewBox="0 0 540 280" width="100%" height="100%">
+              <defs>
+                <linearGradient id="fillA" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#D44A27" stop-opacity="0.16"/>
+                  <stop offset="100%" stop-color="#D44A27" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <!-- Subtle drafting grid -->
+              <g stroke="#DDD6C8" stroke-width="1">
+                <line x1="36" y1="40" x2="520" y2="40"/>
+                <line x1="36" y1="90" x2="520" y2="90" stroke-dasharray="4 4" stroke="#C5BAA6"/>
+                <line x1="36" y1="140" x2="520" y2="140"/>
+                <line x1="36" y1="190" x2="520" y2="190"/>
+                <line x1="36" y1="240" x2="520" y2="240"/>
+                <line x1="132" y1="25" x2="132" y2="250"/>
+                <line x1="228" y1="25" x2="228" y2="250"/>
+                <line x1="324" y1="25" x2="324" y2="250"/>
+                <line x1="420" y1="25" x2="420" y2="250"/>
+              </g>
+              <!-- Target label -->
+              <text x="10" y="94" font-family="ui-monospace, monospace" font-size="10" fill="#8C857A">1.0</text>
+              <text x="10" y="244" font-family="ui-monospace, monospace" font-size="10" fill="#8C857A">0.0</text>
+              <!-- Ghost curve B (Apple Smooth) -->
+              <path d="M36,240 C70,236 96,170 132,124 C168,94 210,91 520,90" fill="none" stroke="#2F6FD6" stroke-width="2" stroke-dasharray="5 4" opacity="0.8"/>
+              <!-- Area under A -->
+              <path d="M36,240 C66,228 84,116 118,68 C142,35 166,42 196,86 C220,118 242,102 268,92 C295,84 328,90 520,90 L520,240 Z" fill="url(#fillA)"/>
+              <!-- Primary curve A -->
+              <path d="M36,240 C66,228 84,116 118,68 C142,35 166,42 196,86 C220,118 242,102 268,92 C295,84 328,90 520,90" fill="none" stroke="#D44A27" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Overshoot callout -->
+              <line x1="150" y1="47" x2="150" y2="90" stroke="#B0873E" stroke-width="1" stroke-dasharray="2 2"/>
+              <circle cx="150" cy="47" r="4.5" fill="#D44A27" stroke="#FAF8F3" stroke-width="2"/>
+              <rect x="164" y="28" width="112" height="22" rx="4" fill="#171614"/>
+              <text x="172" y="42" font-family="ui-monospace, monospace" font-size="10" fill="#FAF8F3">peak +3.8% @ 190ms</text>
+              <!-- Playhead -->
+              <line x1="228" y1="22" x2="228" y2="250" stroke="#171614" stroke-width="1.2"/>
+              <circle cx="228" cy="100" r="4" fill="#171614"/>
+              <text x="36" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">0ms</text>
+              <text x="122" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">200ms</text>
+              <text x="218" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">400ms</text>
+              <text x="314" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">600ms</text>
+              <text x="410" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">800ms</text>
+              <text x="498" y="268" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">1.0s</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="scope-card">
+          <div class="scope-head">
+            <span>PHASE PORTRAIT (x vs v)</span>
+            <span class="tag" style="color:var(--brass);">ATTRACTOR</span>
+          </div>
+          <div class="scope-body">
+            <svg viewBox="0 0 320 280" width="100%" height="100%">
+              <g stroke="#DDD6C8" stroke-width="1">
+                <line x1="18" y1="150" x2="302" y2="150"/>
+                <line x1="205" y1="22" x2="205" y2="258"/>
+                <circle cx="205" cy="150" r="48" fill="none" stroke-dasharray="3 3"/>
+                <circle cx="205" cy="150" r="96" fill="none" stroke-dasharray="3 3"/>
+              </g>
+              <!-- Ghost phase curve -->
+              <path d="M40,150 C65,70 155,70 205,150" fill="none" stroke="#2F6FD6" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.65"/>
+              <!-- Underdamped spiral -->
+              <path d="M40,150 C48,38 148,18 225,85 C276,129 266,192 222,196 C192,198 183,168 194,152 C201,142 208,145 205,150" fill="none" stroke="#D44A27" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="40" cy="150" r="4" fill="#171614"/>
+              <circle cx="205" cy="150" r="4.5" fill="#B0873E" stroke="#FAF8F3" stroke-width="1.5"/>
+              <text x="24" y="166" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">x=0</text>
+              <text x="212" y="166" font-family="ui-monospace, monospace" font-size="9.5" fill="#B0873E">rest (1,0)</text>
+              <text x="155" y="24" font-family="ui-monospace, monospace" font-size="9.5" fill="#8C857A">+v velocity</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry">
+        <div class="metric"><div class="metric-k">Settling (1%)</div><div class="metric-v">418 ms</div></div>
+        <div class="metric"><div class="metric-k">Peak Overshoot</div><div class="metric-v accent">+3.84 %</div></div>
+        <div class="metric"><div class="metric-k">Peak Velocity</div><div class="metric-v">4.21 u/s</div></div>
+        <div class="metric"><div class="metric-k">Half-Life Decay</div><div class="metric-v">64 ms</div></div>
+        <div class="metric"><div class="metric-k">Haptic Detents</div><div class="metric-v">2 crossings</div></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div>
+        <div class="section-label"><span>Spring Barrel</span><span>Undo ⌘Z</span></div>
+
+        <div class="param">
+          <div class="param-head"><span class="param-name">Perceptual Duration</span><span class="param-val">0.42 s</span></div>
+          <div class="vernier"><div class="vernier-ticks"></div><div class="vernier-fill" style="width:36%;"></div><div class="vernier-thumb" style="left:36%;"></div></div>
+        </div>
+        <div class="param">
+          <div class="param-head"><span class="param-name">Bounce</span><span class="param-val" style="color:var(--accent);">+0.28</span></div>
+          <div class="vernier"><div class="vernier-ticks"></div><div class="vernier-fill" style="width:62%;"></div><div class="vernier-thumb" style="left:62%;"></div></div>
+        </div>
+        <div class="param">
+          <div class="param-head"><span class="param-name">Initial Velocity</span><span class="param-val">0.00 u/s</span></div>
+          <div class="vernier"><div class="vernier-ticks"></div><div class="vernier-fill" style="width:50%;"></div><div class="vernier-thumb" style="left:50%;"></div></div>
+        </div>
+        <div class="param">
+          <div class="param-head"><span class="param-name">Mass</span><span class="param-val">1.00 kg</span></div>
+          <div class="vernier"><div class="vernier-ticks"></div><div class="vernier-fill" style="width:28%;"></div><div class="vernier-thumb" style="left:28%;"></div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Derived Physics</span><span>SI Units</span></div>
+        <div class="eq-box">
+          <div class="eq-row"><span>stiffness k</span><strong>223.8</strong></div>
+          <div class="eq-row"><span>damping c</span><strong>21.5</strong></div>
+          <div class="eq-row"><span>ratio ζ</span><strong>0.720</strong></div>
+          <div class="eq-row"><span>ω₀</span><strong>14.96</strong></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Tactile &amp; Acoustic</span><span>Force Touch</span></div>
+        <div style="display:flex;gap:8px;">
+          <span class="chip on" style="flex:1;justify-content:center;">Crossing Detent</span>
+          <span class="chip" style="flex:1;justify-content:center;">Escapement Tick</span>
+        </div>
+      </div>
+
+      <div class="code-panel">
+        <div class="code-tabs">
+          <div class="code-tab active">SwiftUI</div>
+          <div class="code-tab">AppKit</div>
+          <div class="code-tab">CSS</div>
+          <div class="code-tab">Framer</div>
+          <div class="code-tab">AI Spec</div>
+        </div>
+        <pre><span class="cm">// Escapement · Detent Snap</span>
+<span class="kw">let</span> spring = <span class="fn">Spring</span>(
+  duration: <span class="num">0.42</span>,
+  bounce: <span class="num">0.28</span>
+)
+
+<span class="fn">withAnimation</span>(.<span class="fn">spring</span>(spring)) {
+  offset = target
+}
+<span class="cm">// k=223.8  c=21.5  m=1.0</span></pre>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

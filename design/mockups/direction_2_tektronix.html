@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1440px; height: 900px; overflow: hidden;
+    background: #101214; color: #E2E6E2;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .frame { width: 1440px; height: 900px; display: flex; flex-direction: column; padding: 14px; gap: 12px; }
+  .topbar {
+    height: 46px; background: #181B1E; border: 1px solid #2A2F33; border-radius: 6px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  }
+  .amber { color: #F5A623; } .mint { color: #34D399; } .dim { color: #6E767E; }
+  .badge { padding: 3px 8px; border: 1px solid #353B40; border-radius: 4px; font-size: 11px; color: #B8C0BA; }
+  .badge.live { border-color: #F5A623; color: #F5A623; background: rgba(245,166,35,0.08); }
+  .grid { flex: 1; display: grid; grid-template-columns: 1fr 370px; gap: 12px; min-height: 0; }
+  .crt {
+    background: #080C0A; border: 2px solid #2A2F33; border-radius: 10px;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; padding: 16px; position: relative;
+  }
+  .crt-head { display: flex; justify-content: space-between; font-size: 11px; color: #6E7F74; border-bottom: 1px solid #18231D; padding-bottom: 8px; margin-bottom: 12px; }
+  .crt-track {
+    height: 118px; border: 1px solid #18231D; border-radius: 6px; margin-bottom: 14px;
+    position: relative; background: repeating-linear-gradient(90deg, rgba(52,211,153,0.04) 0 1px, transparent 1px 40px);
+  }
+  .puck {
+    position: absolute; left: 615px; top: 30px; width: 140px; height: 56px;
+    border: 2px solid #F5A623; border-radius: 6px; background: rgba(245,166,35,0.14);
+    box-shadow: 0 0 24px rgba(245,166,35,0.28);
+    display: flex; flex-direction: column; justify-content: center; padding: 0 12px;
+  }
+  .deck {
+    background: #181B1E; border: 1px solid #2A2F33; border-radius: 10px;
+    padding: 18px; display: flex; flex-direction: column; gap: 18px;
+  }
+  .dials { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dial {
+    background: #121518; border: 1px solid #2A2F33; border-radius: 8px; padding: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .dial-label { font-size: 10px; color: #8A939B; letter-spacing: 0.1em; }
+  .dial-val { font-size: 15px; font-weight: 700; }
+  .chan-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px; border: 1px solid #262B30; border-radius: 5px; background: #131619; font-size: 11.5px;
+  }
+  .term {
+    margin-top: auto; background: #0B0D0F; border: 1px solid #2A2F33; border-radius: 6px;
+    padding: 12px; font-size: 11px; line-height: 1.6; color: #C5CCC7;
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span style="font-weight:700;font-size:13px;letter-spacing:0.12em;">ESCAPEMENT // SCOPE-02</span>
+      <span class="badge live">DIR 2 · TEKTRONIX FIELD SCOPE</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <span class="badge">TRIG: SPACE</span>
+      <span class="badge">MODE: DUAL CH</span>
+      <span class="badge">TIME/DIV: 100ms</span>
+      <span class="badge live">EXPORT ⇧⌘C</span>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="crt">
+      <div class="crt-head">
+        <span><span class="amber">■ CH1</span> DETENT SNAP (d=0.42s, b=+0.28)</span>
+        <span><span class="mint">■ CH2</span> APPLE SMOOTH (d=0.50s, b=0.00)</span>
+        <span>FS: 120.0 Hz · METAL</span>
+      </div>
+      <div class="crt-track">
+        <div style="position:absolute;left:580px;top:0;bottom:0;border-left:1px dashed #34D399;opacity:0.5;"></div>
+        <div style="position:absolute;left:42px;top:57px;width:575px;height:2px;background:linear-gradient(90deg,transparent,#F5A623);"></div>
+        <div class="puck">
+          <div style="font-size:9px;color:#F5A623;">CH1 LIVE</div>
+          <div style="font-size:14px;font-weight:700;">1.0384 u</div>
+        </div>
+      </div>
+      <div style="flex:1;display:grid;grid-template-columns:1.5fr 1fr;gap:14px;">
+        <div style="border:1px solid #18231D;border-radius:6px;padding:10px;position:relative;">
+          <svg viewBox="0 0 560 480" width="100%" height="100%">
+            <g stroke="#14231B" stroke-width="1">
+              <line x1="0" y1="80" x2="560" y2="80"/><line x1="0" y1="160" x2="560" y2="160"/>
+              <line x1="0" y1="240" x2="560" y2="240"/><line x1="0" y1="320" x2="560" y2="320"/>
+              <line x1="0" y1="400" x2="560" y2="400"/><line x1="112" y1="0" x2="112" y2="480"/>
+              <line x1="224" y1="0" x2="224" y2="480"/><line x1="336" y1="0" x2="336" y2="480"/>
+              <line x1="448" y1="0" x2="448" y2="480"/>
+            </g>
+            <path d="M20,400 C60,390 100,260 160,185 C210,162 280,160 540,160" fill="none" stroke="#34D399" stroke-width="2.5" opacity="0.85"/>
+            <path d="M20,400 C55,375 80,175 118,108 C148,55 182,82 214,155 C242,208 272,175 304,162 C340,152 390,160 540,160" fill="none" stroke="#F5A623" stroke-width="3.2"/>
+            <line x1="20" y1="160" x2="540" y2="160" stroke="#F5A623" stroke-dasharray="4 6" opacity="0.45"/>
+            <text x="24" y="148" fill="#F5A623" font-size="11">REF 1.000</text>
+            <text x="24" y="424" fill="#6E7F74" font-size="11">0 ms</text>
+            <text x="210" y="424" fill="#6E7F74" font-size="11">400 ms</text>
+            <text x="430" y="424" fill="#6E7F74" font-size="11">800 ms</text>
+          </svg>
+        </div>
+        <div style="border:1px solid #18231D;border-radius:6px;padding:10px;">
+          <svg viewBox="0 0 340 480" width="100%" height="100%">
+            <g stroke="#14231B" stroke-width="1">
+              <line x1="0" y1="240" x2="340" y2="240"/>
+              <line x1="220" y1="0" x2="220" y2="480"/>
+              <circle cx="220" cy="240" r="80" fill="none"/>
+              <circle cx="220" cy="240" r="145" fill="none"/>
+            </g>
+            <path d="M40,240 C48,80 165,55 245,145 C298,204 282,292 232,296 C198,298 190,256 206,240 C216,230 223,234 220,240" fill="none" stroke="#F5A623" stroke-width="3"/>
+            <circle cx="220" cy="240" r="6" fill="#34D399"/>
+            <text x="14" y="24" fill="#6E7F74" font-size="11">LISSAJOUS x / dx·dt</text>
+          </svg>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:11px;color:#8EA396;">
+        <span>OVERSHOOT <strong class="amber">+3.84%</strong></span>
+        <span>SETTLE(1%) <strong class="mint">418 ms</strong></span>
+        <span>STIFFNESS k <strong>223.8 N/m</strong></span>
+        <span>DAMPING c <strong>21.5 N·s/m</strong></span>
+        <span>ZETA <strong>0.720</strong></span>
+      </div>
+    </div>
+    <div class="deck">
+      <div class="dials">
+        <div class="dial">
+          <div class="dial-label">DURATION</div>
+          <svg width="84" height="84" viewBox="0 0 84 84">
+            <circle cx="42" cy="42" r="34" fill="#1C2024" stroke="#394047" stroke-width="2"/>
+            <path d="M18,64 A32,32 0 1,1 66,64" fill="none" stroke="#2D3338" stroke-width="4"/>
+            <path d="M18,64 A32,32 0 0,1 38,10" fill="none" stroke="#F5A623" stroke-width="4"/>
+            <line x1="42" y1="42" x2="36" y2="16" stroke="#F5A623" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="42" cy="42" r="4" fill="#E2E6E2"/>
+          </svg>
+          <div class="dial-val amber">0.42 s</div>
+        </div>
+        <div class="dial">
+          <div class="dial-label">BOUNCE</div>
+          <svg width="84" height="84" viewBox="0 0 84 84">
+            <circle cx="42" cy="42" r="34" fill="#1C2024" stroke="#394047" stroke-width="2"/>
+            <path d="M18,64 A32,32 0 1,1 66,64" fill="none" stroke="#2D3338" stroke-width="4"/>
+            <path d="M42,10 A32,32 0 0,1 68,42" fill="none" stroke="#34D399" stroke-width="4"/>
+            <line x1="42" y1="42" x2="64" y2="42" stroke="#34D399" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="42" cy="42" r="4" fill="#E2E6E2"/>
+          </svg>
+          <div class="dial-val mint">+0.28</div>
+        </div>
+      </div>
+      <div>
+        <div class="dim" style="font-size:10px;letter-spacing:0.1em;margin-bottom:8px;">MEMORY BANKS</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="chan-row" style="border-color:#F5A623;"><span class="amber">01 DETENT SNAP</span><span>0.42 / +0.28</span></div>
+          <div class="chan-row"><span>02 APPLE SMOOTH</span><span class="dim">0.50 / 0.00</span></div>
+          <div class="chan-row"><span>03 DYNAMIC ISLAND</span><span class="dim">0.56 / +0.34</span></div>
+          <div class="chan-row"><span>04 DOCK-BOUNCE.MOV</span><span class="mint">FIT R²=1.00</span></div>
+        </div>
+      </div>
+      <div class="chan-row" style="padding:14px;border-style:dashed;justify-content:center;color:#9BA69E;">
+        DROP .MOV / .MP4 TO DECONVOLVE
+      </div>
+      <div class="term">
+        <div class="dim">// SWIFTUI EXPORT</div>
+        <span class="amber">Spring</span>(duration: <span class="mint">0.42</span>, bounce: <span class="mint">0.28</span>)<br/>
+        <span class="dim">// CSS linear()</span><br/>
+        cubic-spring <span class="mint">14 stops</span>, 0.9% max err
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
