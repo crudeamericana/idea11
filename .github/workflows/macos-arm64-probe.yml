@@ -1,0 +1,40 @@
+name: macOS arm64 Runner Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-arm64-probe.yml'
+
+jobs:
+  arm64-probe:
+    runs-on: macos-15
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check arm64 environment and run GUI + Metal preflight
+        run: |
+          mkdir -p output
+          {
+            echo "=== SW_VERS ==="
+            sw_vers
+            echo "=== UNAME ==="
+            uname -a
+            echo "=== XCODE ==="
+            xcodebuild -version
+            echo "=== SWIFT ==="
+            swift --version
+          } | tee output/arm64_info.txt
+          swiftc -O prototypes/preflight_gui.swift -o /tmp/preflight_gui
+          /tmp/preflight_gui output | tee output/arm64_preflight_gui.txt
+
+      - name: Upload arm64 probe output
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-probe-output
+          path: output/
+          if-no-files-found: error

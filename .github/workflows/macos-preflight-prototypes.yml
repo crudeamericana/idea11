@@ -10,7 +10,7 @@ on:
 
 jobs:
   preflight-and-prototypes:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 15
 
     steps:
@@ -29,6 +29,8 @@ jobs:
             xcodebuild -version
             echo "=== SWIFT ==="
             swift --version
+            echo "=== METAL COMPILER ==="
+            xcrun -sdk macosx metal --version 2>&1 || echo "METAL_COMPILER=MISSING_OR_FAILED"
             echo "=== HARDWARE ==="
             sysctl -n hw.model machdep.cpu.brand_string hw.memsize 2>&1 || true
             echo "=== DISK ==="
