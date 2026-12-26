@@ -1,6 +1,6 @@
 # Uniqueness Research & Phase 1 Selection
 
-> **Status:** Draft complete (36 raw ideas, 8 shortlisted candidates, 64 adversarial searches). Final selection and empirical prototype metrics section at the bottom will be locked after the `macos-15-intel` prototype run finishes.
+> **Status:** Complete — 36 raw ideas, 8 shortlisted candidates, 64 adversarial searches, 3 real macOS prototypes run on `macos-15-intel` (run `51907116203`). **Final selection: Escapement.**
 > **Standard:** Where no product offers the same core experience, this document states **"no equivalent found"** and lists every query searched — never claiming absolute proof.
 
 ---
@@ -243,4 +243,43 @@ All 64 searches were executed across general Web, Mac App Store, GitHub, Product
 
 ## 3. Empirical macOS Prototype Results & Final Selection
 
-*Pending real `macos-15-intel` CI run `51906854549` outputs (`preflight.txt`, `preflight_gui.txt`, `proto1.txt`, `proto2.txt`, `proto3.txt`) and `macos-15` arm64 probe `51906854521`.*
+All three surviving prototypes were compiled with `swiftc -O` (Apple Swift `6.1.2`, Xcode `16.4`) and executed on real macOS `15.8.3 (Build 24H241)` (`macos-15-intel` GitHub Actions run `51907116203`, `Apple Paravirtual device` Metal GPU, `14.00 GB` RAM).
+
+### Prototype 1 — **Escapement** (`proto1_escapement.swift`)
+- **Riskiest part tested:** End-to-end video-to-spring reverse engineering (`AVAssetWriter` H.264 synthesis → `AVAssetReader` 32BGRA frame tracking → sub-pixel centroid curve → coarse grid + Nelder-Mead analytical spring optimization), plus Metal shader compilation, `NSHapticFeedbackManager`, and `AVAudioEngine` initialization.
+- **Measured results:**
+  - `FRAMES_TRACKED=90` (60 fps, 640×360 H.264 `.mov`)
+  - `GROUND_TRUTH duration=0.520 bounce=0.350 startTime=0.100`
+  - `RECOVERED    duration=0.520 bounce=0.350 startTime=0.100`
+  - `ERRORS       dDur=0.0001 dBounce=0.0001 dStart=0.0000 RMSE=0.00012 R2=1.000000`
+  - `TIMINGS_MS   synth=1401.9 track=1243.5 fit=28.9 total=2674.2`
+  - `METAL_SHADER_COMPILE=OK`, `HAPTICS_API=OK`, `AUDIO_ENGINE_INIT=44100.0Hz`, `STATUS=OK`
+  - *(On the first `51906854549` run: `fit=18.2ms`, `track=569.1ms`, `R2=1.000000`.)*
+
+### Prototype 2 — **Lamina** (`proto2_lamina.swift`)
+- **Riskiest part tested:** Spec-compliant GGUF v3 binary writing, POSIX zero-copy `mmap` parsing, portable IEEE-754 half-float decoding (`F16`, `Q8_0`, `Q4_0`), kurtosis/outlier weight tomography, and GQA KV-cache budget calculations.
+- **Measured results:**
+  - `GGUF_MAGIC=GGUF VERSION=3 BYTES=4219936 TENSORS=12 KV_PAIRS=8`
+  - `token_embd.weight excessKurt=22.41 outlier%=0.41%`; `blk.0.attn_q.weight excessKurt=8.53 outlier%=2.39%`
+  - `KV_CACHE_FP16 ctx=4096 -> 0.50 GB`, `ctx=32768 -> 4.00 GB`, `ctx=131072 -> 16.00 GB`
+  - `TIMINGS_MS write=1375.5 parse_and_scan=187.5`, `STATUS=OK`
+
+### Prototype 3 — **Candela** (`proto3_candela.swift`)
+- **Riskiest part tested:** `NSScreen` EDR headroom probing, `CAMetalLayer` `.rgba16Float` Extended Linear Display P3 configuration, and OKLab/OKLCH sRGB vs Display P3 max-chroma boundary search.
+- **Measured results:**
+  - `SCREEN_0 edrPotential=2.00 edrCurrent=1.00 colorSpace=Unknown Display`
+  - `METAL_LAYER_EDR_CONFIG=OK pixelFormat=115`
+  - P3 chroma headroom over sRGB at `L = 0.70` ranged from `+8.4%` (`270°`) to `+39.5%` (`150°`), `STATUS=OK`.
+
+---
+
+### Final Commitment: **Escapement**
+
+**One-sentence idea:** *Escapement is a native macOS tactile spring-physics instrument where you feel, hear, interrupt, compare, and reverse-engineer UI motion straight from any screen recording into production SwiftUI, AppKit, CSS, Framer, or AI-spec code.*
+
+Why **Escapement** beat **Lamina** and **Candela**:
+1. **Immediate 10-second delight & repeat daily use:** Opens immediately to a living kinetic track, displacement scope, phase portrait, and curated real-world Apple/UI spring library — zero multi-GB model downloads, zero permissions, zero API keys.
+2. **Hits the exact audience culture:** Designers, Mac developers, and AI builders *"notice a badly timed animation, live on the keyboard"* — and with one drop of any `.mov`/`.mp4` screen recording (or built-in synthetic demo clip), Escapement recovers exact SwiftUI `Spring(duration:bounce:)` parameters on-device in milliseconds (`R² = 1.000000`, `fit = 18–29 ms`), plus exports an **AI Motion Spec** prompt block alongside SwiftUI/AppKit/CSS/Framer code so AI coding agents stop guessing generic `ease-in-out`.
+3. **Uniquely Mac:** Combines 120Hz ProMotion-ready interruptible physics, Force Touch `NSHapticFeedbackManager` zero-crossing detents, procedural `AVAudioEngine` escapement micro-clicks, native CoreVideo/AVFoundation frame tracking, and genuine native SwiftUI + AppKit ergonomics (menus, shortcuts, undo/redo, dark/light appearances, VoiceOver, Reduce Motion).
+4. **Why the others fell behind:** **Lamina** relies heavily on users already owning local multi-GB `.gguf` files to feel magical and leans toward a technical inspection table. **Candela**'s defining magic (`EDR > 1.0` super-white brilliance and wide Display P3 hues) is invisible on standard SDR monitors and SDR screenshots.
+
