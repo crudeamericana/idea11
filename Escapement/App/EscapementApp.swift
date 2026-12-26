@@ -168,54 +168,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func installLocalKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self, let vm = self.viewModel else { return event }
-                let mods = event.modifierFlags.intersection([.command, .control, .option])
-                guard mods.isEmpty else { return event }
-                guard NSApp.keyWindow?.attachedSheet == nil else { return event }
-                if NSApp.keyWindow?.firstResponder is NSTextView {
-                    return event
-                }
-                guard vm.mode == .bench else { return event }
+            let mods = event.modifierFlags.intersection([.command, .control, .option])
+            guard mods.isEmpty else { return event }
+            let keyCode = event.keyCode
+            let shiftHeld = event.modifierFlags.contains(.shift)
+            let chars = event.charactersIgnoringModifiers?.lowercased()
 
-                let shiftHeld = event.modifierFlags.contains(.shift)
-                switch event.keyCode {
+            let consumed = MainActor.assumeIsolated { () -> Bool in
+                guard let self, let vm = self.viewModel else { return false }
+                guard NSApp.keyWindow?.attachedSheet == nil else { return false }
+                if NSApp.keyWindow?.firstResponder is NSTextView {
+                    return false
+                }
+                guard vm.mode == .bench else { return false }
+
+                switch keyCode {
                 case 49: // Space
                     vm.interruptOrReplay()
-                    return nil
+                    return true
                 case 123: // Left arrow
                     vm.simulation.stepFrame(deltaFrames: shiftHeld ? -10 : -1, paramsA: vm.paramsA, paramsB: vm.paramsB)
-                    return nil
+                    return true
                 case 124: // Right arrow
                     vm.simulation.stepFrame(deltaFrames: shiftHeld ? 10 : 1, paramsA: vm.paramsA, paramsB: vm.paramsB)
-                    return nil
+                    return true
                 default:
                     break
                 }
 
-                guard !shiftHeld, let chars = event.charactersIgnoringModifiers?.lowercased() else {
-                    return event
-                }
+                guard !shiftHeld, let chars else { return false }
                 switch chars {
                 case "b":
                     vm.compareEnabled.toggle()
-                    return nil
+                    return true
                 case "m":
                     vm.audioEnabled.toggle()
-                    return nil
+                    return true
                 case "h":
                     vm.hapticsEnabled.toggle()
-                    return nil
+                    return true
                 case "s":
                     vm.simulation.cyclePlaybackSpeed()
-                    return nil
+                    return true
                 case "i":
                     vm.cycleIdiom()
-                    return nil
+                    return true
                 default:
-                    return event
+                    return false
                 }
             }
+            return consumed ? nil : event
         }
     }
 
