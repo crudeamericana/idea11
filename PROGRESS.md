@@ -50,8 +50,12 @@
   - Visually inspected all 22 PNGs (`12_anim_frame_01..04` show live velocity-preserving interruption; `14_idiom_pendulum_dark` shows articulated balance pendulums).
 - **Round 3 — Apple Designer 10-Point Critique (run `51922138069` — ALL GREEN in 7m44s):**
   - All 10 fixes (`ISS-014`–`ISS-023`) verified visually across all 22 PNGs: syntax-highlighted code terminal, razor-sharp `960×620` layout, angular pendulum dial, silky curved brass phase-trail kink (`12_anim_frame_03..04`), `Clear Search`, dark video monitor frame, labeled plot axes & legend, truthful `READY` badge (`0.0%` idle CPU, `60.2 MB` RSS, `R² = 0.999996`, `200/200` interrupts).
-- **Round 4 — First-Time User Review (In Progress):** Implemented `ISS-024`–`ISS-028` (clickable `Trigger/Interrupt/Reverse ␣` button, exact `35°` pendulum alignment, plain-English physics tooltips, inline Reset button, Undo/Redo unit test, CI quit/relaunch + `DiagnosticReports` crash-log gate), pushing to CI now.
-- **Remaining:** Round 4 inspection, Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), curated `screenshots/`, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+- **Round 4 — First-Time User Review (run `51923533802` — ALL GREEN in 8m30s):**
+  - Quit/relaunch + `ZERO_CRASH_REPORTS=OK` passed; `testBenchViewModelUndoRedo` passed; `0.0%` idle CPU, `61.3 MB` RSS, `R² = 0.999996`, `200/200` interrupts, `errors: []`.
+  - Visually verified `Reverse` / `Interrupt` button, Reset button, and exact `target 35°` alignment; caught faint `␣` glyph (`ISS-029`) and replaced with `"Space"`.
+- **Round 5 — Clean-Checkout Zero-Bug Verification (In Progress):** Committed generated `Escapement.xcodeproj` (all Swift files verified inside `project.pbxproj`), switched CI to build directly from committed `Escapement.xcodeproj` with zero XcodeGen dependency, fixed `ISS-029`, pushing to CI now.
+- **Remaining:** Verify Round 5 is 100% spotless, copy final screenshots to `screenshots/`, finalize `README.md` / `NEEDS_HUMAN.md` / `ISSUES.md` / `DECISIONS.md` / `PROGRESS.md`, tag `v1.0.0`, and publish GitHub Release with `Escapement-1.0.0-universal.dmg`, `Escapement-1.0.0-universal.app.zip`, and `SHA256SUMS.txt`.
+
 
 
 

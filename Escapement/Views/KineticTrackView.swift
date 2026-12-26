@@ -126,9 +126,10 @@ struct KineticTrackView: View {
                                     .font(.system(size: 8.5, weight: .bold))
                                 Text(sim.isAnimating ? "Interrupt" : (sim.target > 0.5 ? "Reverse" : "Trigger"))
                                     .font(.system(size: 10, weight: .semibold))
-                                Text("␣")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 3)
+                                Text("Space")
+                                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 0.5)
                                     .background(Color.white.opacity(theme.isDark ? 0.16 : 0.22))
                                     .clipShape(RoundedRectangle(cornerRadius: 2.5))
                             }

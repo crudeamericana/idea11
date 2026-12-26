@@ -7,6 +7,7 @@ on:
     paths:
       - 'Escapement/**'
       - 'EscapementTests/**'
+      - 'Escapement.xcodeproj/**'
       - 'project.yml'
       - '.github/workflows/ci-build-test-dmg.yml'
 
@@ -19,14 +20,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download prebuilt XcodeGen (fast, no brew)
+      - name: Verify committed Xcode project (clean checkout, no XcodeGen)
         run: |
-          mkdir -p /tmp/xcodegen_bin
-          curl -sSL "https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip" -o /tmp/xcodegen.zip
-          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen_bin
-          /tmp/xcodegen_bin/xcodegen/bin/xcodegen --version
-          /tmp/xcodegen_bin/xcodegen/bin/xcodegen generate --spec project.yml
-          ls -la Escapement.xcodeproj
+          test -f Escapement.xcodeproj/project.pbxproj
+          xcodebuild -list -project Escapement.xcodeproj
 
       - name: Build Universal Release .app (zero warnings)
         run: |

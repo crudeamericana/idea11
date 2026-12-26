@@ -52,11 +52,20 @@ Tracks every bug, visual defect, UX weakness, and CI issue discovered across Pha
 
 | ID | Severity | Area | Finding | Status | Fix (Applied for Round 4) |
 | --- | --- | --- | --- | --- | --- |
-| ISS-024 | Medium | Discoverability | Mouse-first newcomers see a gray hint pill on the track, not an unmistakable clickable trigger button for the signature mid-flight interrupt. | Fixed (Pending Round 4 CI) | Added vermilion tactile `Trigger ␣` / `Interrupt ␣` / `Reverse ␣` button in `KineticTrackView` top bar next to target readout. |
-| ISS-025 | Low | Pendulum Accuracy | `14_idiom_pendulum_dark.png` rounded `0.62 rad` to `target 36°` while the dial read `+35° TARGET`. | Fixed (Pending Round 4 CI) | Unified angle constant to exact `35.0 * Double.pi / 180.0` so both pill and dial read `35°`. |
-| ISS-026 | Low | Onboarding / Tooltips | First-time users unfamiliar with `ζ`, `ω₀`, `Half-Life Decay`, or `Crossing Detent` lacked hover explanations. | Fixed (Pending Round 4 CI) | Added plain-English `.help(...)` tooltips across mode tabs, stage readouts, SI box, idiom buttons, haptics/audio toggles, and all 5 telemetry cells. |
-| ISS-027 | Low | Reset & Undo | Users experimenting wildly with sliders had to hunt in the menu bar for Reset; Undo/Redo lacked dedicated unit test. | Fixed (Pending Round 4 CI) | Added Reset (`arrow.counterclockwise`) button beside `Save ⌘S` in `InspectorPanelView` and added `testBenchViewModelUndoRedo`. |
-| ISS-028 | Low | Stability Gate | CI checked launch & idle CPU, but didn't verify quit → relaunch or inspect `DiagnosticReports` for crash logs. | Fixed (Pending Round 4 CI) | Extended CI launch step to test quit → relaunch and fail if any `~/Library/Logs/DiagnosticReports/Escapement*` exists. |
+| ISS-024 | Medium | Discoverability | Mouse-first newcomers see a gray hint pill on the track, not an unmistakable clickable trigger button for the signature mid-flight interrupt. | Verified (Round 4 `00`/`01`/`02`/`12`/`14`; `␣` glyph refined to `Space` in `ISS-029`) | Added vermilion tactile `Trigger` / `Interrupt` / `Reverse` button in `KineticTrackView` top bar next to target readout. |
+| ISS-025 | Low | Pendulum Accuracy | `14_idiom_pendulum_dark.png` rounded `0.62 rad` to `target 36°` while the dial read `+35° TARGET`. | Verified (Round 4 `14_idiom_pendulum_dark.png` reads `target 35°`) | Unified angle constant to exact `35.0 * Double.pi / 180.0`. |
+| ISS-026 | Low | Onboarding / Tooltips | First-time users unfamiliar with `ζ`, `ω₀`, `Half-Life Decay`, or `Crossing Detent` lacked hover explanations. | Verified (Round 4 compiled & tested clean) | Added plain-English `.help(...)` tooltips across mode tabs, stage readouts, SI box, idiom buttons, haptics/audio toggles, and telemetry cells. |
+| ISS-027 | Low | Reset & Undo | Users experimenting wildly with sliders had to hunt in the menu bar for Reset; Undo/Redo lacked dedicated unit test. | Verified (Round 4 `01`/`02`/`10` + `testBenchViewModelUndoRedo` passed) | Added Reset (`arrow.counterclockwise`) button beside `Save ⌘S` in `InspectorPanelView` and added unit test. |
+| ISS-028 | Low | Stability Gate | CI checked launch & idle CPU, but didn't verify quit → relaunch or inspect `DiagnosticReports` for crash logs. | Verified (Round 4 `ZERO_CRASH_REPORTS=OK` + relaunch passed) | Extended CI launch step to test quit → relaunch and fail if any `Escapement*` crash report exists. |
+
+---
+
+## Round 5 — Clean-Checkout Xcode Project Verification & Final Glyph Polish
+
+| ID | Severity | Area | Finding | Status | Fix (Applied for Round 5) |
+| --- | --- | --- | --- | --- | --- |
+| ISS-029 | Low | Typography / Keycap | In Round 4 `01`/`02`/`12_anim_frame_03`, macOS rendered Unicode open-box `␣` (`U+2423`) faintly like a tiny underscore inside the vermilion trigger button keycap. | Fixed (Pending Round 5 CI) | Replaced `"␣"` with crisp `"Space"` label (`8.5pt` semibold monospaced) inside the translucent keycap pill. |
+
 
 
 
