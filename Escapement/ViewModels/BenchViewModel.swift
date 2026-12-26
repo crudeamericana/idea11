@@ -147,7 +147,9 @@ final class BenchViewModel {
             let old = paramsA
             let oldName = activePresetName
             undoManager?.registerUndo(withTarget: self) { target in
-                target.updateParamsA(old, registerUndo: true, customName: oldName)
+                MainActor.assumeIsolated {
+                    target.updateParamsA(old, registerUndo: true, customName: oldName)
+                }
             }
             undoManager?.setActionName("Adjust Spring")
         }
@@ -171,9 +173,11 @@ final class BenchViewModel {
             let oldParams = paramsA
             let oldName = activePresetName
             undoManager?.registerUndo(withTarget: self) { target in
-                target.paramsA = oldParams
-                target.activePresetName = oldName
-                target.simulation.refreshStaticPose(paramsA: target.paramsA, paramsB: target.paramsB)
+                MainActor.assumeIsolated {
+                    target.paramsA = oldParams
+                    target.activePresetName = oldName
+                    target.simulation.refreshStaticPose(paramsA: target.paramsA, paramsB: target.paramsB)
+                }
             }
             undoManager?.setActionName("Select Preset")
             paramsA = curve.params
@@ -234,7 +238,9 @@ final class BenchViewModel {
         library.save(curve: curve)
         activePresetName = title
         undoManager?.registerUndo(withTarget: self) { target in
-            _ = target.library.delete(id: curve.id)
+            MainActor.assumeIsolated {
+                _ = target.library.delete(id: curve.id)
+            }
         }
         undoManager?.setActionName("Save Curve")
         showToast("Saved “\(title)” to Library")
@@ -243,7 +249,9 @@ final class BenchViewModel {
     func deleteCurve(id: UUID) {
         guard let removed = library.delete(id: id) else { return }
         undoManager?.registerUndo(withTarget: self) { target in
-            target.library.restore(removed)
+            MainActor.assumeIsolated {
+                target.library.restore(removed)
+            }
         }
         undoManager?.setActionName("Delete Curve")
         showToast("Deleted “\(removed.name)”")

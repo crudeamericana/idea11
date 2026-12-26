@@ -220,9 +220,10 @@ enum VideoMotionAnalyzer: Sendable {
                 firstFrame = false
                 frameIndex += 1
             }
-            return (centroids, peakSnapshot, peakIdx, peakCrosshair)
+            return (fps, centroids, peakSnapshot, peakIdx, peakCrosshair)
         }.value
 
+        let fps = decoded.fps
         guard decoded.centroids.count >= 12 else {
             throw VideoAnalysisError.tooFewFrames
         }
@@ -432,7 +433,7 @@ enum VideoMotionAnalyzer: Sendable {
 
             for frame in 0..<frameCount {
                 while !input.isReadyForMoreMediaData {
-                    Thread.sleep(forTimeInterval: 0.002)
+                    try await Task.sleep(nanoseconds: 2_000_000)
                 }
                 guard let pool = adaptor.pixelBufferPool else {
                     throw VideoAnalysisError.synthesisFailed("No pixel buffer pool")

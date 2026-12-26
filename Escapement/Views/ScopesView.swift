@@ -53,10 +53,10 @@ private struct DisplacementScopeCard: View {
                 let minY = -0.10
                 let maxY = 1.42
 
-                func xPx(_ t: Double) -> CGFloat {
+                let xPx: (Double) -> CGFloat = { t in
                     padL + CGFloat(max(0, min(1, t / horizon))) * plotW
                 }
-                func yPx(_ val: Double) -> CGFloat {
+                let yPx: (Double) -> CGFloat = { val in
                     let frac = (val - minY) / (maxY - minY)
                     return padT + (1.0 - CGFloat(frac)) * plotH
                 }
@@ -272,10 +272,10 @@ private struct PhasePortraitCard: View {
                 let scaleX = (w * 0.52)
                 let scaleY = (h * 0.38) / CGFloat(peakV)
 
-                func px(_ x: Double) -> CGFloat {
+                let px: (Double) -> CGFloat = { x in
                     restX + CGFloat(x - 1.0) * scaleX
                 }
-                func py(_ v: Double) -> CGFloat {
+                let py: (Double) -> CGFloat = { v in
                     restY - CGFloat(v) * scaleY
                 }
 
