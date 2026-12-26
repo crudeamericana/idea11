@@ -8,6 +8,37 @@ enum GGUFValueType: UInt32 {
     case string = 8
 }
 
+// Portable IEEE-754 binary16 <-> Float32 conversion (works on both x86_64 and arm64 macOS)
+func halfToFloat(_ h: UInt16) -> Float {
+    let s = UInt32(h >> 15) & 0x1
+    var e = Int32((h >> 10) & 0x1F)
+    var m = UInt32(h & 0x3FF)
+    if e == 0 {
+        if m == 0 { return Float(bitPattern: s << 31) }
+        while (m & 0x400) == 0 { m <<= 1; e -= 1 }
+        e += 1; m &= ~0x400
+    } else if e == 31 {
+        return Float(bitPattern: (s << 31) | 0x7F80_0000 | (m << 13))
+    }
+    let exp = UInt32(e + (127 - 15))
+    return Float(bitPattern: (s << 31) | (exp << 23) | (m << 13))
+}
+
+func floatToHalf(_ f: Float) -> UInt16 {
+    let x = f.bitPattern
+    let s = UInt16((x >> 16) & 0x8000)
+    let exp = Int32((x >> 23) & 0xFF) - 127 + 15
+    var mant = x & 0x007F_FFFF
+    if exp <= 0 {
+        if exp < -10 { return s }
+        mant = (mant | 0x0080_0000) >> (1 - exp)
+        return s | UInt16((mant + 0x1000) >> 13)
+    } else if exp >= 31 {
+        return s | 0x7C00
+    }
+    return s | UInt16(exp << 10) | UInt16((mant + 0x1000) >> 13)
+}
+
 extension Data {
     mutating func appendLE<T: FixedWidthInteger>(_ value: T) {
         var le = value.littleEndian
@@ -92,14 +123,13 @@ func makeSyntheticGGUF(at path: String) throws -> Int {
             for i in 0..<count {
                 var v = nextGauss() * 0.025
                 if i % 211 == 0 { v *= 6.5 } // outliers
-                let f16 = Float16(v)
-                chunk.appendLE(f16.bitPattern)
+                chunk.appendLE(floatToHalf(Float(v)))
             }
         } else if gtype == 8 { // Q8_0: 2B scale + 32 x Int8
             let blocks = byteSize / 34
             for b in 0..<blocks {
-                let scale = Float16(0.015 + (b % 7 == 0 ? 0.04 : 0.0))
-                chunk.appendLE(scale.bitPattern)
+                let scale = floatToHalf(Float(0.015 + (b % 7 == 0 ? 0.04 : 0.0)))
+                chunk.appendLE(scale)
                 for j in 0..<32 {
                     var q = Int(round(nextGauss() * 32.0))
                     if b % 19 == 0 && j == 3 { q = 126 }
@@ -110,8 +140,8 @@ func makeSyntheticGGUF(at path: String) throws -> Int {
         } else { // Q4_0: 2B scale + 16B packed 4-bit nibbles
             let blocks = byteSize / 18
             for b in 0..<blocks {
-                let scale = Float16(0.02 + (b % 13 == 0 ? 0.05 : 0.0))
-                chunk.appendLE(scale.bitPattern)
+                let scale = floatToHalf(Float(0.02 + (b % 13 == 0 ? 0.05 : 0.0)))
+                chunk.appendLE(scale)
                 for _ in 0..<16 {
                     let lo = UInt8(max(0, min(15, Int(round(nextGauss() * 2.5 + 8.0)))))
                     let hi = UInt8(max(0, min(15, Int(round(nextGauss() * 2.5 + 8.0)))))
@@ -217,13 +247,13 @@ do {
         if t.type == 1 { // F16
             for i in 0..<min(Int(elemCount), 16384) {
                 let bits = UInt16(littleEndian: basePtr.loadUnaligned(fromByteOffset: i * 2, as: UInt16.self))
-                vals.append(Double(Float16(bitPattern: bits)))
+                vals.append(Double(halfToFloat(bits)))
             }
         } else if t.type == 8 { // Q8_0
             let maxBlocks = min(Int(elemCount) / 32, 512)
             for b in 0..<maxBlocks {
                 let off = b * 34
-                let scale = Double(Float16(bitPattern: UInt16(littleEndian: basePtr.loadUnaligned(fromByteOffset: off, as: UInt16.self))))
+                let scale = Double(halfToFloat(UInt16(littleEndian: basePtr.loadUnaligned(fromByteOffset: off, as: UInt16.self))))
                 for j in 0..<32 {
                     let q = Int8(bitPattern: basePtr.load(fromByteOffset: off + 2 + j, as: UInt8.self))
                     vals.append(scale * Double(q))
@@ -233,7 +263,7 @@ do {
             let maxBlocks = min(Int(elemCount) / 32, 512)
             for b in 0..<maxBlocks {
                 let off = b * 18
-                let scale = Double(Float16(bitPattern: UInt16(littleEndian: basePtr.loadUnaligned(fromByteOffset: off, as: UInt16.self))))
+                let scale = Double(halfToFloat(UInt16(littleEndian: basePtr.loadUnaligned(fromByteOffset: off, as: UInt16.self))))
                 for j in 0..<16 {
                     let packed = basePtr.load(fromByteOffset: off + 2 + j, as: UInt8.self)
                     vals.append(scale * Double(Int(packed & 0x0F) - 8))

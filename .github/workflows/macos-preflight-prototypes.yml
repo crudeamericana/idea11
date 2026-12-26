@@ -73,8 +73,9 @@ jobs:
           xcodegen --version | tee -a output/preflight.txt
 
       - name: Upload preflight & prototype outputs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: preflight-prototypes-output
           path: output/
-          if-no-files-found: error
+          if-no-files-found: warn
