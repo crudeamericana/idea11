@@ -5,11 +5,22 @@ struct ScopesView: View {
     let theme: HorologyTheme
 
     var body: some View {
-        HStack(spacing: 14) {
-            DisplacementScopeCard(viewModel: viewModel, theme: theme)
-                .frame(maxWidth: .infinity)
-            PhasePortraitCard(viewModel: viewModel, theme: theme)
-                .frame(minWidth: 220, idealWidth: 300, maxWidth: 360)
+        GeometryReader { geo in
+            if geo.size.width < 560 {
+                VStack(spacing: 10) {
+                    DisplacementScopeCard(viewModel: viewModel, theme: theme)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PhasePortraitCard(viewModel: viewModel, theme: theme)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                HStack(spacing: 14) {
+                    DisplacementScopeCard(viewModel: viewModel, theme: theme)
+                        .frame(maxWidth: .infinity)
+                    PhasePortraitCard(viewModel: viewModel, theme: theme)
+                        .frame(minWidth: 230, idealWidth: 310, maxWidth: 380)
+                }
+            }
         }
     }
 }
@@ -28,14 +39,17 @@ private struct DisplacementScopeCard: View {
         let videoDots = viewModel.activeCurveOverlayDots
 
         VStack(spacing: 0) {
-            HStack {
-                Text("DISPLACEMENT x(t) & COMPARISON GHOST")
+            HStack(spacing: 8) {
+                Text("DISPLACEMENT x(t)")
                     .font(HorologyTypography.sectionLabel)
                     .tracking(0.6)
+                    .lineLimit(1)
                     .foregroundColor(theme.inkSecondary)
-                Spacer()
-                Text(String(format: "%@ · 0.0–%.2fs", MetalScopeBackdrop.isHardwareMetalAvailable ? "METAL" : "120 Hz", horizon))
+                Spacer(minLength: 4)
+                Text(String(format: "%@ · 0–%.2fs", MetalScopeBackdrop.isHardwareMetalAvailable ? "METAL" : "120 Hz", horizon))
                     .font(HorologyTypography.sectionLabel.monospacedDigit())
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundColor(theme.accent)
             }
             .padding(.horizontal, 14)
@@ -197,32 +211,40 @@ private struct DisplacementScopeCard: View {
                         .foregroundColor(theme.inkTertiary)
                         .position(x: 18, y: yPx(0.0))
 
-                    // Peak overshoot callout pill (generous width — never clips!)
+                    // Peak overshoot callout pill (generous width, strictly clamped inside plot bounds!)
                     if metrics.peakOvershootPercent > 0.25 {
                         let ox = xPx(metrics.peakOvershootTime)
                         let oy = yPx(1.0 + metrics.peakOvershootPercent / 100.0)
-                        let pillW: CGFloat = 152
-                        let pillX = min(geo.size.width - pillW * 0.5 - 12, max(padL + pillW * 0.5, ox + 86))
+                        let textStr = plotW < 260
+                            ? String(format: "+%.1f%% @ %dms", metrics.peakOvershootPercent, Int(round(metrics.peakOvershootTime * 1000)))
+                            : String(format: "peak +%.2f%% @ %dms", metrics.peakOvershootPercent, Int(round(metrics.peakOvershootTime * 1000)))
+                        let pillW: CGFloat = plotW < 260 ? 104 : 154
+                        let pillX = min(geo.size.width - pillW * 0.5 - 8, max(padL + pillW * 0.5, ox + pillW * 0.52))
                         let pillY = max(16, oy - 16)
-                        Text(String(format: "peak +%.2f%% @ %dms", metrics.peakOvershootPercent, Int(round(metrics.peakOvershootTime * 1000))))
-                            .font(.system(size: 10, weight: .medium, design: .monospaced).monospacedDigit())
+                        Text(textStr)
+                            .font(.system(size: plotW < 260 ? 9 : 10, weight: .medium, design: .monospaced).monospacedDigit())
+                            .lineLimit(1)
                             .foregroundColor(theme.isDark ? theme.ink : Color(hex: 0xFAF8F3))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3.5)
                             .background(theme.isDark ? theme.surfaceSecondary : theme.ink)
                             .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.isDark ? theme.ruleStrong : .clear, lineWidth: 1))
                             .clipShape(RoundedRectangle(cornerRadius: 4))
                             .position(x: pillX, y: pillY)
                     }
 
-                    // X time labels
+                    // X time labels (skip alternating ticks on tiny widths to avoid crowding)
                     ForEach(0...5, id: \.self) { i in
-                        let tVal = horizon * Double(i) / 5.0
-                        let lbl = tVal >= 1.0 ? String(format: "%.1fs", tVal) : "\(Int(round(tVal * 1000)))ms"
-                        Text(lbl)
-                            .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
-                            .foregroundColor(theme.inkTertiary)
-                            .position(x: xPx(tVal), y: geo.size.height - 12)
+                        if plotW >= 240 || i % 2 == 0 || i == 5 {
+                            let tVal = horizon * Double(i) / 5.0
+                            let lbl = tVal >= 1.0 ? String(format: "%.1fs", tVal) : "\(Int(round(tVal * 1000)))ms"
+                            Text(lbl)
+                                .font(.system(size: 9.5, design: .monospaced).monospacedDigit())
+                                .lineLimit(1)
+                                .fixedSize()
+                                .foregroundColor(theme.inkTertiary)
+                                .position(x: min(geo.size.width - 18, max(18, xPx(tVal))), y: geo.size.height - 12)
+                        }
                     }
                 }
                 .contentShape(Rectangle())
@@ -254,18 +276,22 @@ private struct PhasePortraitCard: View {
         let horizon = SpringSolver.recommendedHorizon(for: paramsA) * 1.4
         let samplesA = SpringSolver.sampleCurve(params: paramsA, horizon: horizon, steps: 260)
         let samplesB = SpringSolver.sampleCurve(params: paramsB, horizon: horizon, steps: 220)
-        let peakV = max(3.0, samplesA.map { abs($0.velocity) }.max() ?? 4.0)
+        let liveTrail = viewModel.simulation.phaseTrailA
+        let peakV = max(3.0, max(samplesA.map { abs($0.velocity) }.max() ?? 4.0, liveTrail.map { abs($0.velocity) }.max() ?? 0.0))
 
         VStack(spacing: 0) {
             HStack {
                 Text("PHASE PORTRAIT (x vs v)")
                     .font(HorologyTypography.sectionLabel)
                     .tracking(0.6)
+                    .lineLimit(1)
                     .foregroundColor(theme.inkSecondary)
-                Spacer()
-                Text("ATTRACTOR")
+                Spacer(minLength: 4)
+                Text(viewModel.simulation.interruptCount > 0 ? "LIVE TRAIL" : "ATTRACTOR")
                     .font(HorologyTypography.sectionLabel)
-                    .foregroundColor(theme.brass)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(viewModel.simulation.interruptCount > 0 ? theme.accent : theme.brass)
             }
             .padding(.horizontal, 14)
             .frame(height: 34)
@@ -316,13 +342,24 @@ private struct PhasePortraitCard: View {
                             ctx.stroke(pb, with: .color(theme.ghost.opacity(0.68)), style: StrokeStyle(lineWidth: 1.7, dash: [4, 4]))
                         }
 
-                        // Primary phase spiral A
+                        // Primary phase spiral A (analytical reference, dimmed subtly when live kinked interruption trail is active)
+                        let hasLiveInterruptTrail = (viewModel.simulation.interruptCount > 0 && liveTrail.count > 2)
                         var pa = Path()
                         for (i, s) in samplesA.enumerated() {
                             let pt = CGPoint(x: px(s.position), y: py(s.velocity))
                             if i == 0 { pa.move(to: pt) } else { pa.addLine(to: pt) }
                         }
-                        ctx.stroke(pa, with: .color(theme.accent), style: StrokeStyle(lineWidth: 2.7, lineCap: .round, lineJoin: .round))
+                        ctx.stroke(pa, with: .color(theme.accent.opacity(hasLiveInterruptTrail ? 0.32 : 1.0)), style: StrokeStyle(lineWidth: hasLiveInterruptTrail ? 1.8 : 2.7, lineCap: .round, lineJoin: .round))
+
+                        // Live interrupted trajectory trail (reveals exact kinked C¹ velocity jump!)
+                        if hasLiveInterruptTrail {
+                            var lt = Path()
+                            for (i, s) in liveTrail.enumerated() {
+                                let pt = CGPoint(x: px(s.position), y: py(s.velocity))
+                                if i == 0 { lt.move(to: pt) } else { lt.addLine(to: pt) }
+                            }
+                            ctx.stroke(lt, with: .color(theme.brass), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        }
 
                         // Origin marker (0, v0)
                         let origRect = CGRect(x: px(0) - 4, y: py(paramsA.initialVelocity) - 4, width: 8, height: 8)

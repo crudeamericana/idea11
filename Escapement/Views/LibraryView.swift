@@ -194,6 +194,7 @@ private struct LibraryCard: View {
                             .frame(width: 24, height: 20)
                     }
                     .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
                     .fixedSize()
                 }
             }

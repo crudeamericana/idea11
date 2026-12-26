@@ -42,6 +42,10 @@
 - Pre-Round-1 fixes applied (`ISS-001` CI `METAL_ERROR_MODE=3`, `ISS-002` scoped bare key monitor so TextFields aren't hijacked, `ISS-003` honest hardware Metal backdrop gate).
 
 ## Phase 4 Status — **In Progress**
-- **Round 1:** Pushing pre-round fixes and running full CI (`EscapementTests`, standalone launch + idle metrics, `--qa-suite` screenshots/animation frames/stress, DMG + app.zip + SHA256SUMS).
-- **Remaining:** Visual audit of Round 1, Round 2 (fixes + expressive idioms + live interrupted phase trail + expanded tests/QA captures), Round 3 (Apple designer 10-point critique), Round 4 (first-time user review + live interaction check), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+- **Round 1 (run `51919344544` — ALL GREEN):**
+  - Universal (`arm64 + x86_64`) Release `.app` built with **zero warnings**; `EscapementTests` passed; standalone launch idle **`%CPU = 0.0`, `RSS = 58.2 MB`**; video fit **`R² = 1.0000` (`RMSE = 0.0007`)**; 500-curve persistence passed; `Escapement-1.0.0-universal.dmg` (`2.5 MB`) mount-verified.
+  - Visually inspected all 19 PNGs; logged 10 concrete issues (`ISS-004`–`ISS-013`) in `ISSUES.md`.
+- **Round 2 (In Progress):** Fixed all 10 Round 1 issues, upgraded all 5 specimen idioms (incl. articulated Pendulum), added live kinked `phaseTrailA` interruption overlay, expanded tests & QA captures (`13`–`16` + `memoryDeltaMB`), pushing to CI now.
+- **Remaining:** Round 2 inspection, Round 3 (Apple designer 10-point critique + syntax highlighting), Round 4 (first-time user review + live interaction check), Round 5 (commit `Escapement.xcodeproj`, clean-checkout zero-bug gate), final screenshots, `README.md`, `NEEDS_HUMAN.md`, and GitHub Release `v1.0.0`.
+
 

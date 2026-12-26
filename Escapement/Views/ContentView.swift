@@ -15,43 +15,50 @@ struct ContentView: View {
         VStack(spacing: 0) {
             TopToolbarView(viewModel: viewModel, theme: theme)
 
-            HStack(spacing: 0) {
-                if viewModel.showLeftRail {
-                    PresetSidebarView(viewModel: viewModel, theme: theme)
-                        .frame(width: 244)
-                }
+            GeometryReader { geo in
+                let isCompact = geo.size.width < 1140
+                let leftW: CGFloat = isCompact ? 204 : 244
+                let rightW: CGFloat = isCompact ? 296 : 344
 
-                Group {
-                    switch viewModel.mode {
-                    case .bench:
-                        benchCanvas(theme: theme)
-                    case .reverseEngineer:
-                        ReverseEngineerView(viewModel: viewModel, theme: theme)
-                    case .library:
-                        LibraryView(viewModel: viewModel, theme: theme)
+                HStack(spacing: 0) {
+                    if viewModel.showLeftRail {
+                        PresetSidebarView(viewModel: viewModel, theme: theme)
+                            .frame(width: leftW)
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if viewModel.showRightInspector && viewModel.mode == .bench {
-                    InspectorPanelView(viewModel: viewModel, theme: theme)
-                        .frame(width: 326)
+                    Group {
+                        switch viewModel.mode {
+                        case .bench:
+                            benchCanvas(theme: theme)
+                        case .reverseEngineer:
+                            ReverseEngineerView(viewModel: viewModel, theme: theme)
+                        case .library:
+                            LibraryView(viewModel: viewModel, theme: theme)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if viewModel.showRightInspector && viewModel.mode == .bench {
+                        InspectorPanelView(viewModel: viewModel, theme: theme)
+                            .frame(width: rightW)
+                    }
                 }
             }
         }
         .background(theme.background)
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: .top) {
             if let toast = viewModel.toastMessage {
                 Text(toast)
                     .font(HorologyTypography.body)
                     .foregroundColor(theme.isDark ? Color(hex: 0x111214) : Color(hex: 0xFAF8F3))
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 7)
                     .background(theme.isDark ? theme.ink : Color(hex: 0x171614))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .shadow(color: Color.black.opacity(0.22), radius: 10, y: 4)
-                    .padding(.bottom, 16)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .padding(.top, 60)
+                    .onTapGesture { viewModel.toastMessage = nil }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .overlay {
@@ -100,12 +107,14 @@ struct ContentView: View {
         }
         .onAppear {
             viewModel.undoManager = undoManager
-            viewModel.simulation.reduceMotion = reduceMotion
-            viewModel.haptics.reduceMotion = reduceMotion
+            let effective = viewModel.qaOverrideReduceMotion ?? reduceMotion
+            viewModel.simulation.reduceMotion = effective
+            viewModel.haptics.reduceMotion = effective
         }
         .onChange(of: reduceMotion) { _, next in
-            viewModel.simulation.reduceMotion = next
-            viewModel.haptics.reduceMotion = next
+            let effective = viewModel.qaOverrideReduceMotion ?? next
+            viewModel.simulation.reduceMotion = effective
+            viewModel.haptics.reduceMotion = effective
         }
         .preferredColorScheme(preferredScheme)
         .frame(minWidth: 960, minHeight: 620)
@@ -114,30 +123,47 @@ struct ContentView: View {
     private func benchCanvas(theme: HorologyTheme) -> some View {
         let m = viewModel.metricsA
         return VStack(spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(viewModel.activePresetName)
-                    .font(HorologyTypography.stageTitle)
-                    .foregroundColor(theme.ink)
-                    .lineLimit(1)
-                Spacer()
-                HStack(spacing: 16) {
-                    readoutItem(label: "ζ", value: String(format: "%.3f (%@)", m.dampingRatio, viewModel.paramsA.regimeDescription), color: theme.ink, theme: theme)
-                    readoutItem(label: "ω₀", value: String(format: "%.2f rad/s", m.naturalFrequency), color: theme.ink, theme: theme)
-                    readoutItem(label: "overshoot", value: String(format: "+%.2f%%", m.peakOvershootPercent), color: m.peakOvershootPercent > 0.25 ? theme.accent : theme.ink, theme: theme)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(viewModel.activePresetName)
+                        .font(HorologyTypography.stageTitle)
+                        .foregroundColor(theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 12)
+                    HStack(spacing: 14) {
+                        readoutItem(label: "ζ", value: String(format: "%.3f (%@)", m.dampingRatio, viewModel.paramsA.regimeDescription), color: theme.ink, theme: theme)
+                        readoutItem(label: "ω₀", value: String(format: "%.2f rad/s", m.naturalFrequency), color: theme.ink, theme: theme)
+                        readoutItem(label: "overshoot", value: String(format: "+%.2f%%", m.peakOvershootPercent), color: m.peakOvershootPercent > 0.25 ? theme.accent : theme.ink, theme: theme)
+                    }
+                    .fixedSize()
                 }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(viewModel.activePresetName)
+                        .font(HorologyTypography.stageTitle)
+                        .foregroundColor(theme.ink)
+                        .lineLimit(1)
+                    HStack(spacing: 12) {
+                        readoutItem(label: "ζ", value: String(format: "%.3f", m.dampingRatio), color: theme.ink, theme: theme)
+                        readoutItem(label: "ω₀", value: String(format: "%.1f", m.naturalFrequency), color: theme.ink, theme: theme)
+                        readoutItem(label: "ovsh", value: String(format: "+%.1f%%", m.peakOvershootPercent), color: m.peakOvershootPercent > 0.25 ? theme.accent : theme.ink, theme: theme)
+                    }
+                    .fixedSize()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, 2)
 
             KineticTrackView(viewModel: viewModel, theme: theme)
-                .frame(height: viewModel.compareEnabled ? 196 : 148)
+                .frame(height: viewModel.selectedIdiom == .pendulum ? 210 : (viewModel.compareEnabled ? 196 : 148))
 
             ScopesView(viewModel: viewModel, theme: theme)
                 .frame(minHeight: 220, maxHeight: .infinity)
 
             TelemetryStripView(metrics: m, theme: theme)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .background(theme.background)
     }
 

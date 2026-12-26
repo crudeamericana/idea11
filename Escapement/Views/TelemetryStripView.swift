@@ -57,16 +57,18 @@ private struct MetricCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                .tracking(0.6)
+                .font(.system(size: 9.0, weight: .semibold, design: .monospaced))
+                .tracking(0.5)
                 .foregroundColor(theme.inkTertiary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value)
                 .font(HorologyTypography.metricValue.monospacedDigit())
                 .foregroundColor(valueColor)
                 .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

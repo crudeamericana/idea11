@@ -79,6 +79,8 @@ final class BenchViewModel {
     var audioEnabled: Bool = true {
         didSet { audio.isEnabled = audioEnabled }
     }
+    /// Allows deterministic QA testing of both animated and Reduce Motion states regardless of host Accessibility defaults.
+    var qaOverrideReduceMotion: Bool? = nil
 
     var videoState: VideoAnalysisState = .idle
     var lastFittedResult: VideoFitResult?

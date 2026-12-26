@@ -133,7 +133,7 @@ struct InspectorPanelView: View {
 
             // Pinned Obsidian Code Panel
             VStack(spacing: 0) {
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     ForEach(ExportFormat.allCases) { fmt in
                         let active = viewModel.exportFormat == fmt
                         Button {
@@ -141,6 +141,8 @@ struct InspectorPanelView: View {
                         } label: {
                             Text(fmt.rawValue)
                                 .font(.system(size: 10, weight: active ? .semibold : .regular, design: .monospaced))
+                                .lineLimit(1)
+                                .fixedSize()
                                 .foregroundColor(active ? Color(hex: 0xFAF8F3) : Color(hex: 0x9B9488))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 8)
@@ -152,7 +154,7 @@ struct InspectorPanelView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Spacer()
+                    Spacer(minLength: 4)
                     Button {
                         viewModel.copyCode()
                     } label: {
@@ -165,7 +167,7 @@ struct InspectorPanelView: View {
                     .help("Copy snippet (⇧⌘C)")
                     .accessibilityLabel("Copy code snippet")
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 6)
                 .background(theme.codeHeader)
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(theme.codeBorder).frame(height: 1)
@@ -173,22 +175,22 @@ struct InspectorPanelView: View {
 
                 ScrollView([.vertical, .horizontal]) {
                     Text(viewModel.activeCodeSnippet)
-                        .font(HorologyTypography.code)
+                        .font(.system(size: 10.5, weight: .regular, design: .monospaced))
                         .foregroundColor(theme.codeText)
-                        .lineSpacing(3.5)
+                        .lineSpacing(3.2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 13)
-                        .padding(.top, 12)
-                        .padding(.bottom, 16)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 11)
+                        .padding(.bottom, 14)
                 }
-                .frame(height: 158)
+                .frame(height: 162)
                 .background(theme.codeSurface)
             }
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.codeBorder, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal, 14)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
             .padding(.top, 6)
         }
         .background(theme.surface)

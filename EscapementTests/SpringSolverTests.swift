@@ -85,4 +85,39 @@ final class SpringSolverTests: XCTestCase {
         XCTAssertEqual(s.position, 0.2, accuracy: 1e-12)
         XCTAssertEqual(s.velocity, 1.5, accuracy: 1e-12)
     }
+
+    func testPerceptibleDetentCrossingsNotTailNoise() {
+        let snap = SpringSolver.analyze(params: .detentSnap)
+        XCTAssertGreaterThanOrEqual(snap.zeroCrossingTimes.count, 1)
+        XCTAssertLessThanOrEqual(snap.zeroCrossingTimes.count, 4)
+
+        let smooth = SpringSolver.analyze(params: .appleSmooth)
+        XCTAssertEqual(smooth.zeroCrossingTimes.count, 0)
+    }
+
+    @MainActor
+    func testSimulationReduceMotionAndInterruptCount() {
+        let sim = SpringSimulation()
+        sim.reduceMotion = true
+        sim.fireFromOrigin(paramsA: .detentSnap, paramsB: .appleSmooth)
+        XCTAssertFalse(sim.isAnimating)
+        XCTAssertEqual(sim.positionA, 1.0, accuracy: 1e-9)
+
+        sim.reduceMotion = false
+        sim.reset(paramsA: .detentSnap, paramsB: .appleSmooth)
+        sim.fireFromOrigin(paramsA: .detentSnap, paramsB: .appleSmooth)
+        sim.stopTimer()
+        sim.advance(dt: 0.14)
+        let posBefore = sim.positionA
+        let velBefore = sim.velocityA
+        XCTAssertGreaterThan(posBefore, 0.1)
+        XCTAssertLessThan(posBefore, 1.1)
+
+        sim.interruptToggle(paramsA: .detentSnap, paramsB: .appleSmooth)
+        sim.stopTimer()
+        XCTAssertEqual(sim.interruptCount, 1)
+        XCTAssertEqual(sim.target, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(sim.positionA, posBefore, accuracy: 1e-9)
+        XCTAssertEqual(sim.velocityA, velBefore, accuracy: 1e-9)
+    }
 }

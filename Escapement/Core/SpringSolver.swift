@@ -143,10 +143,12 @@ enum SpringSolver: Sendable {
                 maxVel = av
             }
             if (prevRel < 0.0 && rel >= 0.0) || (prevRel > 0.0 && rel <= 0.0) {
-                let frac = abs(prevRel) / max(1e-12, abs(prevRel - rel))
-                let crossT = (Double(i - 1) + frac) * dt
-                if crossings.last.map({ crossT - $0 > 0.015 }) ?? true {
-                    crossings.append(crossT)
+                if abs(st.velocity) > 0.08 {
+                    let frac = abs(prevRel) / max(1e-12, abs(prevRel - rel))
+                    let crossT = (Double(i - 1) + frac) * dt
+                    if crossings.last.map({ crossT - $0 > 0.015 }) ?? true {
+                        crossings.append(crossT)
+                    }
                 }
             }
             prevRel = rel

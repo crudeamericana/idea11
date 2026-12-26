@@ -31,12 +31,14 @@ struct TopToolbarView: View {
                     .frame(height: 16)
                     .overlay(theme.rule)
 
-                Text(viewModel.simulation.isAnimating ? "LIVE · 120 Hz" : "READY")
+                Text(statusBadgeText)
                     .font(HorologyTypography.sectionLabel)
-                    .foregroundColor(viewModel.simulation.isAnimating ? theme.accent : theme.inkTertiary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(statusBadgeColor)
             }
 
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
 
             // Center: primary mode switcher
             HStack(spacing: 2) {
@@ -47,8 +49,10 @@ struct TopToolbarView: View {
                     } label: {
                         Text(appMode.rawValue)
                             .font(HorologyTypography.body)
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundColor(active ? theme.ink : theme.inkSecondary)
-                            .padding(.horizontal, 13)
+                            .padding(.horizontal, 12)
                             .padding(.vertical, 5)
                             .background(
                                 RoundedRectangle(cornerRadius: 5)
@@ -64,18 +68,19 @@ struct TopToolbarView: View {
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(theme.rule, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 7))
 
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
 
             // Right: quick controls + Copy primary CTA
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ToolbarChip(
-                    title: "A/B Race",
+                    title: "A/B",
                     shortcut: "B",
                     isOn: viewModel.compareEnabled,
                     theme: theme
                 ) {
                     viewModel.compareEnabled.toggle()
                 }
+                .help("Toggle A/B comparison race (B / ⌥B)")
 
                 ToolbarChip(
                     title: "Ticks",
@@ -85,6 +90,7 @@ struct TopToolbarView: View {
                 ) {
                     viewModel.audioEnabled.toggle()
                 }
+                .help("Toggle escapement audio ticks (M / ⌥M)")
 
                 ToolbarChip(
                     title: viewModel.simulation.speedLabel,
@@ -94,50 +100,69 @@ struct TopToolbarView: View {
                 ) {
                     viewModel.simulation.cyclePlaybackSpeed()
                 }
+                .help("Cycle playback speed: 1× / 0.25× / 0.1× (S / ⌥S)")
 
                 Button {
                     viewModel.copyCode()
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Text("Copy \(viewModel.exportFormat.rawValue)")
                             .font(HorologyTypography.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
                         Text("⇧⌘C")
                             .font(.system(size: 10, design: .monospaced))
+                            .fixedSize()
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
                             .background(theme.isDark ? Color.black.opacity(0.20) : Color.white.opacity(0.18))
                             .clipShape(RoundedRectangle(cornerRadius: 3))
                     }
                     .foregroundColor(theme.isDark ? Color(hex: 0x111214) : Color(hex: 0xFAF8F3))
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 6)
                     .background(theme.isDark ? theme.accent : theme.ink)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
                 .help("Copy active code export (⇧⌘C)")
 
-                Button {
-                    viewModel.showRightInspector.toggle()
-                } label: {
-                    Image(systemName: "sidebar.right")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(theme.inkSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(theme.background)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
+                if viewModel.mode == .bench {
+                    Button {
+                        viewModel.showRightInspector.toggle()
+                    } label: {
+                        Image(systemName: "sidebar.right")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(viewModel.showRightInspector ? theme.ink : theme.inkSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(theme.background)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.rule, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Toggle Inspector (⌥⌘I)")
+                    .accessibilityLabel("Toggle Inspector")
                 }
-                .buttonStyle(.plain)
-                .help("Toggle Inspector (⌥⌘I)")
-                .accessibilityLabel("Toggle Inspector")
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .frame(height: 52)
         .background(theme.surface)
         .overlay(alignment: .bottom) {
             Rectangle().fill(theme.rule).frame(height: 1)
         }
+    }
+
+    private var statusBadgeText: String {
+        if viewModel.simulation.reduceMotion { return "REDUCE MOTION" }
+        if viewModel.simulation.isAnimating { return "LIVE · 120 Hz" }
+        return "READY"
+    }
+
+    private var statusBadgeColor: Color {
+        if viewModel.simulation.reduceMotion { return theme.brass }
+        if viewModel.simulation.isAnimating { return theme.accent }
+        return theme.inkTertiary
     }
 }
 

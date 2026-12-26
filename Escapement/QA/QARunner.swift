@@ -14,7 +14,9 @@ enum QARunner {
         let persistenceRoundTripPassed: Bool
         let videoSampleR2: Double
         let videoSampleRMSE: Double
+        let startRSSMB: Double
         let peakRSSMB: Double
+        let memoryDeltaMB: Double
         let idleCPUNote: String
         let errors: [String]
     }
@@ -32,6 +34,7 @@ enum QARunner {
 
         var checks: [ScreenshotCheck] = []
         var errors: [String] = []
+        let startRSS = currentRSSMB()
 
         // Isolated temporary library URL so QA never pollutes user's Application Support
         let qaLibURL = FileManager.default.temporaryDirectory
@@ -41,6 +44,9 @@ enum QARunner {
         let store = LibraryStore(storageURL: qaLibURL)
         let vm = BenchViewModel(library: store)
         vm.audioEnabled = false // silent deterministic QA run
+        vm.qaOverrideReduceMotion = false // force animated mode regardless of headless CI Accessibility default
+        vm.simulation.reduceMotion = false
+        vm.haptics.reduceMotion = false
 
         let rootView = ContentView(viewModel: vm)
         let hosting = NSHostingView(rootView: rootView)
@@ -88,7 +94,6 @@ enum QARunner {
                 return
             }
 
-            // Sample variance to verify screenshot isn't blank
             let nonBlank = checkNonBlank(rep)
             if !nonBlank {
                 errors.append("Blank screenshot detected: \(filename)")
@@ -101,12 +106,13 @@ enum QARunner {
         vm.selectPreset(MotionPresetCatalog.builtIn[0])
         vm.simulation.stopTimer()
         vm.simulation.scrub(to: 0.21, paramsA: vm.paramsA, paramsB: vm.paramsB)
+        vm.toastMessage = nil
         capture("01_bench_light.png", isDark: false)
 
         // 02: Bench Dark
         capture("02_bench_dark.png", isDark: true)
 
-        // 03: Physical mode + CSS export + Pendulum idiom (Dark)
+        // 03: Physical mode + CSS export + Pill idiom (Dark)
         vm.parameterInputMode = .physical
         vm.exportFormat = .cssLinear
         vm.selectedIdiom = .pill
@@ -119,14 +125,16 @@ enum QARunner {
         vm.selectPreset(MotionPresetCatalog.builtIn[9])
         vm.simulation.stopTimer()
         vm.simulation.scrub(to: 0.26, paramsA: vm.paramsA, paramsB: vm.paramsB)
+        vm.toastMessage = nil
         capture("04_bench_ai_spec.png", isDark: false)
         vm.exportFormat = .swiftUI
         vm.selectPreset(MotionPresetCatalog.builtIn[0])
         vm.simulation.stopTimer()
 
-        // 05: Reverse-Engineer empty + sample cards
+        // 05: Reverse-Engineer empty + sample cards + workflow footer
         vm.mode = .reverseEngineer
         vm.videoState = .idle
+        vm.toastMessage = nil
         capture("05_reverse_empty.png", isDark: false)
 
         // 06: Reverse-Engineer REAL synthetic H.264 clip analysis
@@ -144,6 +152,7 @@ enum QARunner {
             sampleRMSE = fit.rmse
             vm.videoState = .fitted(fit)
             vm.lastFittedResult = fit
+            vm.toastMessage = nil
             capture("06_reverse_fitted_light.png", isDark: false)
             capture("06b_reverse_fitted_dark.png", isDark: true)
             vm.saveFittedResultToLibrary(fit)
@@ -156,6 +165,7 @@ enum QARunner {
             _ = try await VideoMotionAnalyzer.analyze(url: URL(fileURLWithPath: "/tmp/does-not-exist-escapement.mov"))
             errors.append("Expected error for missing video file")
         } catch {
+            vm.toastMessage = nil
             vm.videoState = .failed(error.localizedDescription)
             capture("07_reverse_error.png", isDark: false)
         }
@@ -163,11 +173,13 @@ enum QARunner {
         // 08: Library empty saved state
         vm.mode = .library
         vm.libraryFilter = .custom
+        vm.toastMessage = nil
         capture("08_library_empty_saved.png", isDark: false)
 
         // 09: Library populated (All)
         vm.libraryFilter = .all
         vm.saveCurrentToLibrary(name: "Toolbar Spring")
+        vm.toastMessage = nil
         capture("09_library_populated.png", isDark: true)
 
         // 10: Compact min-size window (960x620)
@@ -175,41 +187,73 @@ enum QARunner {
         vm.showLeftRail = true
         vm.showRightInspector = true
         vm.simulation.scrub(to: 0.20, paramsA: vm.paramsA, paramsB: vm.paramsB)
+        vm.toastMessage = nil
         capture("10_compact_960x620.png", size: NSSize(width: 960, height: 620), isDark: false)
 
         // 11: Wide window (1680x1050)
         capture("11_wide_1680x1050.png", size: NSSize(width: 1680, height: 1050), isDark: true)
 
-        // 12: Animation frame sequence (6 frames showing mid-flight interruption!)
+        // 12: Animation frame sequence (6 frames showing real mid-flight forward travel + velocity-preserving reversal!)
         vm.mode = .bench
-        vm.simulation.stopTimer()
+        vm.selectPreset(MotionPresetCatalog.builtIn[0])
+        vm.simulation.reset(paramsA: vm.paramsA, paramsB: vm.paramsB)
         vm.simulation.fireFromOrigin(paramsA: vm.paramsA, paramsB: vm.paramsB)
         vm.simulation.stopTimer()
-        // Advance deterministically via state step
+        vm.toastMessage = nil
         for frame in 0..<6 {
             if frame == 3 {
-                // Mid-flight interrupt reversing target back to 0.0!
+                // Mid-flight interrupt reversing target back to 0.0 while keeping live momentum!
                 vm.simulation.retarget(to: 0.0, paramsA: vm.paramsA, paramsB: vm.paramsB)
                 vm.simulation.stopTimer()
             } else if frame > 0 {
-                vm.simulation.advance(dt: 0.07)
+                vm.simulation.advance(dt: 0.075)
             }
             capture(String(format: "12_anim_frame_%02d.png", frame), size: NSSize(width: 1280, height: 800), isDark: false)
         }
 
+        // 13: Reduce Motion state
+        vm.qaOverrideReduceMotion = true
+        vm.simulation.reduceMotion = true
+        vm.simulation.fireFromOrigin(paramsA: vm.paramsA, paramsB: vm.paramsB)
+        capture("13_reduce_motion.png", size: NSSize(width: 1440, height: 900), isDark: false)
+        vm.qaOverrideReduceMotion = false
+        vm.simulation.reduceMotion = false
+
+        // 14: Horological Pendulum idiom (Dark)
+        vm.selectedIdiom = .pendulum
+        vm.simulation.scrub(to: 0.24, paramsA: vm.paramsA, paramsB: vm.paramsB)
+        capture("14_idiom_pendulum_dark.png", size: NSSize(width: 1440, height: 900), isDark: true)
+        vm.selectedIdiom = .card
+
+        // 15: Library search empty state
+        vm.mode = .library
+        vm.libraryFilter = .all
+        vm.librarySearchQuery = "zzz-no-match-query"
+        capture("15_library_search_empty.png", size: NSSize(width: 1440, height: 900), isDark: false)
+        vm.librarySearchQuery = ""
+
         // Stress 1: 200 rapid mid-flight interrupts
         var rapidOK = true
+        vm.mode = .bench
+        vm.simulation.reset(paramsA: vm.paramsA, paramsB: vm.paramsB)
         vm.simulation.fireFromOrigin(paramsA: vm.paramsA, paramsB: vm.paramsB)
+        vm.simulation.stopTimer()
         for _ in 0..<200 {
             vm.simulation.interruptToggle(paramsA: vm.paramsA, paramsB: vm.paramsB)
+            vm.simulation.stopTimer()
             vm.simulation.advance(dt: 0.008)
             if !vm.simulation.positionA.isFinite || !vm.simulation.velocityA.isFinite {
                 rapidOK = false
             }
         }
+        let recordedInterrupts = vm.simulation.interruptCount
+        if recordedInterrupts < 190 {
+            errors.append("Expected ~200 recorded mid-flight interrupts, got \(recordedInterrupts)")
+            rapidOK = false
+        }
         vm.simulation.stopTimer()
 
-        // Stress 2: 500-curve library + quit/relaunch persistence check
+        // Stress 2: 500-curve library + quit/relaunch persistence check + screenshot
         let manyCurves = (0..<500).map { i in
             SavedCurve(
                 name: "Stress Curve #\(i)",
@@ -220,19 +264,24 @@ enum QARunner {
         store.replaceAllForTesting(manyCurves)
         let reloadedStore = LibraryStore(storageURL: qaLibURL)
         let persistenceOK = (reloadedStore.savedCurves.count == 500)
+        vm.mode = .library
+        vm.libraryFilter = .all
+        capture("16_huge_library_500.png", size: NSSize(width: 1440, height: 900), isDark: true)
 
-        let rssMB = currentRSSMB()
+        let peakRSS = currentRSSMB()
         let report = CheckReport(
             timestamp: ISO8601DateFormatter().string(from: Date()),
             macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
             screenshots: checks,
             rapidInterruptsPassed: rapidOK,
-            rapidInterruptCount: vm.simulation.interruptCount,
+            rapidInterruptCount: recordedInterrupts,
             stressLibraryCount: reloadedStore.savedCurves.count,
             persistenceRoundTripPassed: persistenceOK,
             videoSampleR2: sampleR2,
             videoSampleRMSE: sampleRMSE,
-            peakRSSMB: rssMB,
+            startRSSMB: startRSS,
+            peakRSSMB: peakRSS,
+            memoryDeltaMB: max(0, peakRSS - startRSS),
             idleCPUNote: "Timer invalidated on settle; zero polling loops.",
             errors: errors
         )
@@ -243,7 +292,7 @@ enum QARunner {
             try? json.write(to: outURL.appendingPathComponent("qa_report.json"))
         }
 
-        print("QA_SCREENSHOTS=\(checks.count) ERRORS=\(errors.count) R2=\(String(format: "%.5f", sampleR2)) PERSISTENCE=\(persistenceOK) RAPID_OK=\(rapidOK) RSS_MB=\(String(format: "%.1f", rssMB))")
+        print("QA_SCREENSHOTS=\(checks.count) ERRORS=\(errors.count) INTERRUPTS=\(recordedInterrupts) R2=\(String(format: "%.5f", sampleR2)) PERSISTENCE=\(persistenceOK) RAPID_OK=\(rapidOK) RSS_MB=\(String(format: "%.1f", peakRSS))")
         if !errors.isEmpty {
             for e in errors { print("QA_ERROR: \(e)") }
         }

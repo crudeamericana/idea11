@@ -85,7 +85,8 @@ enum CodeExporter: Sendable {
             let ms = Int(round(sampled.duration * 1000.0))
             let errPct = fmt(sampled.actualMaxError * 100.0, 2)
             return """
-            /* Escapement · \(name) (max err \(errPct)%) */
+            /* Escapement · \(name)
+               max err \(errPct)% */
             .motion {
               --spring: linear(
             \(stopLines)
@@ -96,7 +97,7 @@ enum CodeExporter: Sendable {
 
         case .framer:
             return """
-            // Escapement · \(name) (Framer Motion)
+            // Escapement · \(name)
             const transition = {
               type: "spring",
               stiffness: \(k),
@@ -104,17 +105,17 @@ enum CodeExporter: Sendable {
               mass: \(mass),
               velocity: \(vel),
             };
-            // ζ=\(zeta) · settle \(settleMS)ms · +\(overshoot)%
+            // ζ=\(zeta) · \(settleMS)ms · +\(overshoot)%
             """
 
         case .aiSpec:
             return """
             # Motion Spec: \(name)
-            - SwiftUI: Spring(duration: \(dur), bounce: \(bnc))
-            - SI: m=\(mass)kg k=\(k)N/m c=\(c)N·s/m ζ=\(zeta)
-            - Behavior: \(p.regimeDescription), \(settleMS)ms settle, +\(overshoot)% overshoot
-            - Interrupt: retarget mid-flight preserving instantaneous velocity
-            - Reduce Motion: crossfade 120ms easeOut; no travel
+            - Spring(duration: \(dur), bounce: \(bnc))
+            - SI: m=\(mass) k=\(k) c=\(c) ζ=\(zeta)
+            - \(p.regimeDescription), \(settleMS)ms, +\(overshoot)%
+            - Interrupt: keep live velocity
+            - Reduce Motion: 120ms easeOut fade
             """
         }
     }

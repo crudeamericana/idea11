@@ -145,7 +145,42 @@ struct ReverseEngineerView: View {
                     }
                 }
             }
+
+            Spacer(minLength: 10)
+
+            // Concise how-it-works / local privacy strip
+            HStack(spacing: 18) {
+                workflowHint(num: "01", title: "Record UI motion", detail: "QuickTime or ⌘⇧5 crop around one moving element.")
+                Divider().frame(height: 28).overlay(theme.rule)
+                workflowHint(num: "02", title: "Centroid tracking", detail: "AVAssetReader diffs frames against resting frame #0.")
+                Divider().frame(height: 28).overlay(theme.rule)
+                workflowHint(num: "03", title: "Analytical spring fit", detail: "3D Nelder-Mead recovers duration, bounce & t₀ locally.")
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .background(theme.surface.opacity(0.75))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(theme.rule, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 9))
         }
+    }
+
+    private func workflowHint(num: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            Text(num)
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundColor(theme.accent)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(theme.ink)
+                Text(detail)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(theme.inkSecondary)
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func analyzingView(clipName: String) -> some View {
@@ -185,6 +220,7 @@ struct ReverseEngineerView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(theme.accent)
+                .accessibilityLabel("Choose another video file")
                 Button("Back to Samples") {
                     viewModel.videoState = .idle
                 }
@@ -200,7 +236,8 @@ struct ReverseEngineerView: View {
     }
 
     private func fittedView(result: VideoFitResult) -> some View {
-        VStack(spacing: 14) {
+        let m = SpringSolver.analyze(params: result.fittedParams)
+        return VStack(spacing: 14) {
             // Top summary bar
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -224,7 +261,7 @@ struct ReverseEngineerView: View {
 
             // Preview frame + Fitted overlay graph
             HStack(spacing: 14) {
-                // Peak motion preview with crosshair
+                // Peak motion preview with high-contrast crosshair
                 VStack(spacing: 0) {
                     HStack {
                         Text("PEAK MOTION FRAME (#\(result.peakFrameIndex))")
@@ -252,14 +289,25 @@ struct ReverseEngineerView: View {
                                 let cx = ch.x * geo.size.width
                                 let cy = ch.y * geo.size.height
                                 Path { p in
-                                    p.move(to: CGPoint(x: cx - 18, y: cy))
-                                    p.addLine(to: CGPoint(x: cx + 18, y: cy))
-                                    p.move(to: CGPoint(x: cx, y: cy - 18))
-                                    p.addLine(to: CGPoint(x: cx, y: cy + 18))
+                                    p.move(to: CGPoint(x: cx - 20, y: cy))
+                                    p.addLine(to: CGPoint(x: cx + 20, y: cy))
+                                    p.move(to: CGPoint(x: cx, y: cy - 20))
+                                    p.addLine(to: CGPoint(x: cx, y: cy + 20))
                                 }
-                                .stroke(theme.brass, lineWidth: 1.5)
+                                .stroke(Color.black.opacity(0.55), lineWidth: 3.4)
+                                Path { p in
+                                    p.move(to: CGPoint(x: cx - 20, y: cy))
+                                    p.addLine(to: CGPoint(x: cx + 20, y: cy))
+                                    p.move(to: CGPoint(x: cx, y: cy - 20))
+                                    p.addLine(to: CGPoint(x: cx, y: cy + 20))
+                                }
+                                .stroke(Color.white, lineWidth: 1.5)
                                 Circle()
-                                    .stroke(theme.accent, lineWidth: 2)
+                                    .stroke(Color.black.opacity(0.55), lineWidth: 4.0)
+                                    .frame(width: 24, height: 24)
+                                    .position(x: cx, y: cy)
+                                Circle()
+                                    .stroke(Color.white, lineWidth: 1.8)
                                     .frame(width: 24, height: 24)
                                     .position(x: cx, y: cy)
                             }
@@ -355,7 +403,91 @@ struct ReverseEngineerView: View {
                 .font(HorologyTypography.body)
                 .foregroundColor(theme.inkSecondary)
             }
+
+            // Inline recovered code preview + derived SI physics strip
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("RECOVERED \(viewModel.exportFormat.rawValue.uppercased())")
+                            .font(HorologyTypography.sectionLabel)
+                            .foregroundColor(Color(hex: 0xB8B1A6))
+                        Spacer()
+                        Button {
+                            let code = CodeExporter.export(format: viewModel.exportFormat, name: result.clipName, params: result.fittedParams)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(code, forType: .string)
+                            viewModel.showToast("Copied extracted \(viewModel.exportFormat.rawValue) snippet")
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.system(size: 10))
+                                Text("Copy")
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            }
+                            .foregroundColor(Color(hex: 0xFAF8F3))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(theme.codeHeader)
+                    .overlay(alignment: .bottom) { Rectangle().fill(theme.codeBorder).frame(height: 1) }
+
+                    ScrollView {
+                        Text(CodeExporter.export(format: viewModel.exportFormat, name: result.clipName, params: result.fittedParams))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(theme.codeText)
+                            .lineSpacing(3.2)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                    }
+                    .background(theme.codeSurface)
+                }
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(theme.codeBorder, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .frame(maxWidth: .infinity, minHeight: 145)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("RECOVERED SI PARAMETERS")
+                        .font(HorologyTypography.sectionLabel)
+                        .foregroundColor(theme.inkTertiary)
+                    Grid(horizontalSpacing: 16, verticalSpacing: 8) {
+                        GridRow {
+                            miniSI("stiffness k", String(format: "%.1f N/m", m.stiffness))
+                            miniSI("damping c", String(format: "%.1f N·s/m", m.damping))
+                        }
+                        GridRow {
+                            miniSI("ratio ζ", String(format: "%.3f", m.dampingRatio))
+                            miniSI("natural ω₀", String(format: "%.2f rad/s", m.naturalFrequency))
+                        }
+                        GridRow {
+                            miniSI("settling (1%)", "\(Int(round(m.settlingTime * 1000))) ms")
+                            miniSI("overshoot", String(format: "+%.2f%%", m.peakOvershootPercent))
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(14)
+                .frame(width: 280)
+                .background(theme.surface)
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(theme.rule, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+            }
+            .frame(maxHeight: .infinity)
         }
+    }
+
+    private func miniSI(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 9.5, design: .monospaced))
+                .foregroundColor(theme.inkTertiary)
+            Text(value)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced).monospacedDigit())
+                .foregroundColor(theme.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
