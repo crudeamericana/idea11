@@ -1,0 +1,113 @@
+name: Build, Test, Screenshot QA & DMG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Escapement/**'
+      - 'EscapementTests/**'
+      - 'project.yml'
+      - '.github/workflows/ci-build-test-dmg.yml'
+
+jobs:
+  build-test-qa-dmg:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download prebuilt XcodeGen (fast, no brew)
+        run: |
+          mkdir -p /tmp/xcodegen_bin
+          curl -sSL "https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip" -o /tmp/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen_bin
+          /tmp/xcodegen_bin/xcodegen/bin/xcodegen --version
+          /tmp/xcodegen_bin/xcodegen/bin/xcodegen generate --spec project.yml
+          ls -la Escapement.xcodeproj
+
+      - name: Build Universal Release .app (zero warnings)
+        run: |
+          xcodebuild \
+            -project Escapement.xcodeproj \
+            -scheme Escapement \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+            GCC_TREAT_WARNINGS_AS_ERRORS=YES \
+            build
+          APP="build/DerivedData/Build/Products/Release/Escapement.app"
+          lipo -info "$APP/Contents/MacOS/Escapement"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Run unit tests (EscapementTests)
+        run: |
+          xcodebuild test \
+            -project Escapement.xcodeproj \
+            -scheme Escapement \
+            -configuration Debug \
+            -derivedDataPath build/DerivedDataTest \
+            -destination "platform=macOS,arch=x86_64" \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+
+      - name: Standalone real app launch & desktop screenshot
+        run: |
+          mkdir -p qa_output
+          APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
+          open "$APP"
+          sleep 4
+          pgrep -x Escapement || (echo "APP_NOT_RUNNING" && exit 1)
+          PID=$(pgrep -x Escapement | head -n 1)
+          echo "LIVE_PID=$PID"
+          ps -o pid,%cpu,rss,comm -p "$PID" | tee qa_output/idle_metrics.txt
+          screencapture -x qa_output/00_live_desktop_launch.png
+          sleep 3
+          ps -o pid,%cpu,rss,comm -p "$PID" | tee -a qa_output/idle_metrics.txt
+          osascript -e 'tell application "Escapement" to quit' || kill "$PID" || true
+          sleep 1
+
+      - name: Run headless QA screenshot & stress suite
+        run: |
+          APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
+          "$APP/Contents/MacOS/Escapement" --qa-suite "$PWD/qa_output"
+          ls -lh qa_output/
+
+      - name: Package Universal DMG & verify mount
+        run: |
+          mkdir -p dist dmg_stage
+          APP="$PWD/build/DerivedData/Build/Products/Release/Escapement.app"
+          cp -R "$APP" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "Escapement" -srcfolder dmg_stage -ov -format UDZO dist/Escapement-1.0.0-universal.dmg
+          # Verify DMG mounts cleanly and contains Escapement.app
+          MOUNT_DIR=$(mktemp -d)
+          hdiutil attach dist/Escapement-1.0.0-universal.dmg -mountpoint "$MOUNT_DIR" -nobrowse -quiet
+          test -d "$MOUNT_DIR/Escapement.app"
+          test -L "$MOUNT_DIR/Applications"
+          ls -lh "$MOUNT_DIR"
+          hdiutil detach "$MOUNT_DIR" -quiet
+          rmdir "$MOUNT_DIR"
+          ls -lh dist/
+          # Zip generated xcodeproj for committing back cleanly
+          zip -rq dist/Escapement.xcodeproj.zip Escapement.xcodeproj
+
+      - name: Upload QA screenshots & report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-round-output
+          path: qa_output/
+          if-no-files-found: warn
+
+      - name: Upload Universal DMG & xcodeproj
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: escapement-release-assets
+          path: dist/
+          if-no-files-found: error
