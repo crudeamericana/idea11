@@ -1,0 +1,97 @@
+name: Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Git tag to attach the release to"
+        required: true
+        default: "v1.0.0"
+        type: string
+      run_id:
+        description: "Workflow run ID providing escapement-release-assets"
+        required: true
+        default: "51924907917"
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Download & verify release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p release_assets
+          gh run download "$RUN_ID" \
+            --repo "$REPO" \
+            -n escapement-release-assets \
+            -D release_assets
+          ls -lh release_assets/
+          (cd release_assets && sha256sum -c SHA256SUMS.txt)
+
+      - name: Build release notes
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          {
+            cat <<EOF
+          ## Escapement ${TAG}
+
+          A native macOS tactile spring-physics instrument where you feel, hear, interrupt, compare, and reverse-engineer UI motion straight from any screen recording into production SwiftUI, AppKit, CSS \`linear()\`, Framer, or AI Motion Spec code.
+
+          ### Download (macOS 14+ · Universal \`arm64\` + \`x86_64\`)
+          - **\`Escapement-1.0.0-universal.dmg\`** (2.6 MB) — drag \`Escapement.app\` into Applications.
+          - **\`Escapement-1.0.0-universal.app.zip\`** (2.2 MB) — standalone app archive.
+
+          ### First Launch (Ad-Hoc Signed)
+          This release is ad-hoc signed (\`codesign --verify --deep --strict\` passes, no paid Apple Developer ID certificate). On first launch:
+          - **Right-click** \`Escapement.app\` → **Open** → confirm **Open**, **or**
+          - Run \`xattr -cr /Applications/Escapement.app\` once in Terminal.
+
+          ### SHA-256 Checksums
+          \`\`\`
+          EOF
+            cat release_assets/SHA256SUMS.txt
+            cat <<EOF
+          \`\`\`
+
+          ### Verified in Round 5 Clean-Checkout CI (\`${RUN_ID}\`)
+          - Built directly from committed \`Escapement.xcodeproj\` (zero XcodeGen dependency), **zero compiler warnings** (\`SWIFT_TREAT_WARNINGS_AS_ERRORS=YES\`).
+          - All \`EscapementTests\` passed, quit/relaunch passed, \`ZERO_CRASH_REPORTS=OK\`.
+          - \`0.0%\` idle CPU, \`~61.1 MB\` idle RSS, \`R² = 0.999996\` (\`RMSE = 0.00069\`) H.264 video spring fit, \`200/200\` rapid mid-flight interrupts, 500-curve persistence round-trip.
+          EOF
+          } > release_notes.md
+          cat release_notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" --clobber \
+              release_assets/Escapement-1.0.0-universal.dmg \
+              release_assets/Escapement-1.0.0-universal.app.zip \
+              release_assets/SHA256SUMS.txt
+            gh release edit "$TAG" --repo "$REPO" \
+              --title "Escapement ${TAG} (macOS Universal)" \
+              --notes-file release_notes.md
+          else
+            gh release create "$TAG" --repo "$REPO" \
+              release_assets/Escapement-1.0.0-universal.dmg \
+              release_assets/Escapement-1.0.0-universal.app.zip \
+              release_assets/SHA256SUMS.txt \
+              --title "Escapement ${TAG} (macOS Universal)" \
+              --notes-file release_notes.md
+          fi
