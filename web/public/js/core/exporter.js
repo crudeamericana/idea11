@@ -14,7 +14,11 @@ function fmt(value, digits) {
 }
 
 export function exportCode(format, name, params) {
-  const safeName = String(name || 'Custom Spring').trim() || 'Custom Spring';
+  const safeName =
+    String(name || 'Custom Spring')
+      .replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\*\//g, '* /')
+      .trim() || 'Custom Spring';
   const p = derivePhysical(params);
   const m = analyzeSpring(p);
 

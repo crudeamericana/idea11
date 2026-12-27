@@ -4,14 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      var s = localStorage.getItem('vernier.color-scheme');
-      if (s === 'light' || s === 'dark') {
-        document.querySelector('meta[name="color-scheme"]').content = s;
-      }
-    } catch (e) {}
-  </script>
+  <script src="/theme-init.js"></script>
   <title>Vernier — Spring Physics &amp; Motion Instrument</title>
   <meta name="description" content="Tune, interrupt, compare, and reverse-engineer spring animations directly from video into SwiftUI, AppKit, CSS linear(), Framer, or AI Motion Spec code.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -108,7 +101,7 @@
           <span class="rail-title">Presets</span>
           <span class="rail-count" id="preset-count">12</span>
         </div>
-        <div class="preset-list" id="preset-list" role="list"></div>
+        <ul class="preset-list" id="preset-list"></ul>
         <div class="sidebar-footer">
           <button type="button" id="btn-sidebar-drop" class="drop-hint-btn">
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
@@ -133,11 +126,9 @@
               <span id="compare-subtitle" class="compare-tag">vs Apple Smooth</span>
             </div>
             <div class="stage-formula" id="stage-formula">
-              <span>ζ <strong id="hdr-zeta">0.720</strong> <span id="hdr-regime" class="muted">(underdamped)</span></span>
-              <span class="dot-sep" aria-hidden="true">·</span>
-              <span>ω₀ <strong id="hdr-omega">14.96</strong> rad/s</span>
-              <span class="dot-sep" aria-hidden="true">·</span>
-              <span>Overshoot <strong id="hdr-overshoot">+3.84%</strong></span>
+              <span class="formula-item">ζ <strong id="hdr-zeta">0.720</strong> <span id="hdr-regime" class="muted">(underdamped)</span></span>
+              <span class="formula-item">ω₀ <strong id="hdr-omega">14.96</strong> rad/s</span>
+              <span class="formula-item">Overshoot <strong id="hdr-overshoot">+3.84%</strong></span>
             </div>
           </div>
 
@@ -168,7 +159,7 @@
               </div>
             </div>
             <div class="canvas-wrap track-canvas-wrap">
-              <canvas id="track-canvas" aria-label="Interactive spring preview track. Click to trigger or drag specimen horizontally to fling."></canvas>
+              <canvas id="track-canvas" role="img" aria-label="Interactive spring preview track. Click to trigger or drag specimen horizontally to fling."></canvas>
             </div>
           </div>
 
@@ -180,7 +171,7 @@
                 <span class="card-meta mono" id="disp-meta">0.00–0.85s</span>
               </div>
               <div class="canvas-wrap scope-canvas-wrap">
-                <canvas id="displacement-canvas" aria-label="Displacement over time graph. Drag horizontally to scrub playback time."></canvas>
+                <canvas id="displacement-canvas" role="img" aria-label="Displacement over time graph. Drag horizontally to scrub playback time."></canvas>
               </div>
             </div>
 
@@ -190,7 +181,7 @@
                 <span class="card-meta" id="phase-meta">Attractor</span>
               </div>
               <div class="canvas-wrap scope-canvas-wrap">
-                <canvas id="phase-canvas" aria-label="Phase space trajectory showing position versus velocity and live interruption trail."></canvas>
+                <canvas id="phase-canvas" role="img" aria-label="Phase space trajectory showing position versus velocity and live interruption trail."></canvas>
               </div>
             </div>
           </div>
@@ -267,7 +258,7 @@
                   <span class="card-meta mono" id="rev-clip-meta">60 fps</span>
                 </div>
                 <div class="monitor-frame">
-                  <canvas id="rev-frame-canvas" aria-label="Peak frame from analyzed video with tracked centroid crosshair."></canvas>
+                  <canvas id="rev-frame-canvas" role="img" aria-label="Peak frame from analyzed video with tracked centroid crosshair."></canvas>
                 </div>
               </div>
 
@@ -277,7 +268,7 @@
                   <span class="card-meta mono" id="rev-fit-legend">● tracked  — fitted</span>
                 </div>
                 <div class="canvas-wrap rev-plot-wrap">
-                  <canvas id="rev-plot-canvas" aria-label="Tracked motion samples overlaid with fitted analytical spring curve."></canvas>
+                  <canvas id="rev-plot-canvas" role="img" aria-label="Tracked motion samples overlaid with fitted analytical spring curve."></canvas>
                 </div>
               </div>
             </div>
@@ -332,15 +323,15 @@
             <div class="step-item">
               <span class="step-num mono">2</span>
               <div>
-                <strong>Track centroid locally</strong>
-                <p>Vernier decodes frames right in your browser and traces the moving centroid along X or Y.</p>
+                <strong>Track motion locally</strong>
+                <p>Vernier decodes frames right in your browser and traces the moving element along X or Y.</p>
               </div>
             </div>
             <div class="step-item">
               <span class="step-num mono">3</span>
               <div>
                 <strong>Fit &amp; export</strong>
-                <p>3D Nelder-Mead recovers duration, bounce, and start offset ready for SwiftUI, CSS, or AI Spec.</p>
+                <p>Vernier fits duration, bounce, and start offset ready for SwiftUI, CSS, or AI Spec.</p>
               </div>
             </div>
           </div>
@@ -505,13 +496,13 @@
             <button type="button" id="btn-copy-code" class="text-btn" aria-label="Copy generated code">Copy</button>
           </div>
           <div class="export-tabs" role="tablist" aria-label="Export format">
-            <button type="button" role="tab" class="exp-tab active" data-format="swiftUI" aria-selected="true">SwiftUI</button>
-            <button type="button" role="tab" class="exp-tab" data-format="appKit" aria-selected="false" tabindex="-1">AppKit</button>
-            <button type="button" role="tab" class="exp-tab" data-format="cssLinear" aria-selected="false" tabindex="-1">CSS</button>
-            <button type="button" role="tab" class="exp-tab" data-format="framer" aria-selected="false" tabindex="-1">Framer</button>
-            <button type="button" role="tab" class="exp-tab" data-format="aiSpec" aria-selected="false" tabindex="-1">AI Spec</button>
+            <button type="button" role="tab" id="exp-tab-swiftUI" class="exp-tab active" data-format="swiftUI" aria-selected="true" aria-controls="export-code-panel">SwiftUI</button>
+            <button type="button" role="tab" id="exp-tab-appKit" class="exp-tab" data-format="appKit" aria-selected="false" aria-controls="export-code-panel" tabindex="-1">AppKit</button>
+            <button type="button" role="tab" id="exp-tab-cssLinear" class="exp-tab" data-format="cssLinear" aria-selected="false" aria-controls="export-code-panel" tabindex="-1">CSS</button>
+            <button type="button" role="tab" id="exp-tab-framer" class="exp-tab" data-format="framer" aria-selected="false" aria-controls="export-code-panel" tabindex="-1">Framer</button>
+            <button type="button" role="tab" id="exp-tab-aiSpec" class="exp-tab" data-format="aiSpec" aria-selected="false" aria-controls="export-code-panel" tabindex="-1">AI Spec</button>
           </div>
-          <pre class="code-surface inspector-code"><code id="code-output"></code></pre>
+          <pre id="export-code-panel" class="code-surface inspector-code" role="tabpanel" aria-labelledby="exp-tab-swiftUI"><code id="code-output"></code></pre>
         </div>
       </aside>
     </div>
@@ -526,7 +517,7 @@
   <!-- macOS App Download Dialog -->
   <dialog id="dialog-mac" closedby="any" aria-labelledby="dialog-mac-title">
     <div class="dialog-header">
-      <h1 id="dialog-mac-title">Vernier for macOS</h1>
+      <h2 id="dialog-mac-title">Vernier for macOS</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
       </form>
@@ -553,7 +544,7 @@
   <!-- Save Curve Dialog -->
   <dialog id="dialog-save" closedby="any" aria-labelledby="dialog-save-title">
     <div class="dialog-header">
-      <h1 id="dialog-save-title">Save curve</h1>
+      <h2 id="dialog-save-title">Save curve</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
       </form>
@@ -573,7 +564,7 @@
   <!-- Rename Curve Dialog -->
   <dialog id="dialog-rename" closedby="any" aria-labelledby="dialog-rename-title">
     <div class="dialog-header">
-      <h1 id="dialog-rename-title">Rename curve</h1>
+      <h2 id="dialog-rename-title">Rename curve</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
       </form>
@@ -593,7 +584,7 @@
   <!-- Keyboard Shortcuts Dialog -->
   <dialog id="dialog-shortcuts" closedby="any" aria-labelledby="dialog-shortcuts-title">
     <div class="dialog-header">
-      <h1 id="dialog-shortcuts-title">Keyboard shortcuts</h1>
+      <h2 id="dialog-shortcuts-title">Keyboard shortcuts</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
       </form>
@@ -610,6 +601,9 @@
       <div><dt><kbd>⌘⇧C</kbd></dt><dd>Copy active code export</dd></div>
       <div><dt><kbd>⌘E</kbd></dt><dd>Cycle export format</dd></div>
       <div><dt><kbd>⌘S</kbd></dt><dd>Save current curve to Library</dd></div>
+      <div><dt><kbd>Ctrl+⌘+S</kbd></dt><dd>Toggle presets sidebar</dd></div>
+      <div><dt><kbd>⌥⌘I</kbd></dt><dd>Toggle right inspector panel</dd></div>
+      <div><dt><kbd>⌥⌘R</kbd></dt><dd>Reset spring parameters</dd></div>
       <div><dt><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></dt><dd>Undo / Redo parameter changes</dd></div>
       <div><dt><kbd>?</kbd></dt><dd>Open this shortcuts sheet</dd></div>
     </dl>

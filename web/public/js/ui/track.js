@@ -77,7 +77,7 @@ export class TrackView {
   }
 
   _getScale(width) {
-    const padLeft = Math.max(20, Math.min(48, width * 0.06));
+    const padLeft = Math.max(24, Math.min(48, width * 0.065));
     const padRight = Math.max(28, Math.min(64, width * 0.10));
     const usable = Math.max(120, width - padLeft - padRight);
     const originX = padLeft;
@@ -193,7 +193,7 @@ export class TrackView {
     const compact = maxW < 440;
     const rawName = name.replace(/^[AB] · /, '');
     const prefix = name.startsWith('B ') ? 'B · ' : 'A · ';
-    const dispName = compact ? `${prefix}${truncateLabel(rawName, 11)}` : name;
+    const dispName = compact ? `${prefix}${truncateLabel(rawName, 16)}` : name;
     let w = compact ? 150 : 176;
     let h = 42;
     let r = 8;

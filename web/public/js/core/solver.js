@@ -81,7 +81,7 @@ export function sampleCurve(
 export function analyzeSpring(params) {
   const safe = derivePhysical(params);
   const dt = 0.002;
-  const maxT = 4.0;
+  const maxT = 6.0;
   const sampleCount = Math.floor(maxT / dt);
   const band = 0.01;
 
@@ -126,7 +126,12 @@ export function analyzeSpring(params) {
   }
 
   const peakOvershootPercent = Math.max(0.0, (maxPos - 1.0) * 100.0);
-  const decayRate = Math.max(0.001, safe.dampingRatio * safe.omega);
+  // Overdamped systems decay according to their slower eigenvalue |r1|, not ζ*ω₀
+  let decayRate = Math.max(0.001, safe.dampingRatio * safe.omega);
+  if (safe.dampingRatio > 1.0001) {
+    const s = Math.sqrt(Math.max(1e-12, safe.dampingRatio * safe.dampingRatio - 1.0));
+    decayRate = Math.max(0.001, safe.omega * (safe.dampingRatio - s));
+  }
   const halfLifeDecay = Math.log(2.0) / decayRate;
 
   return {
@@ -144,12 +149,12 @@ export function analyzeSpring(params) {
 }
 
 /**
- * Adaptive polyline simplification producing CSS linear(...) stops within maxError.
+ * Adaptive best-first polyline simplification producing CSS linear(...) stops within maxError.
  */
 export function sampleCSSLinearStops(params, maxError = 0.006, maxStops = 28) {
   const safe = derivePhysical(params);
   const metrics = analyzeSpring(safe);
-  const duration = Math.min(3.5, Math.max(0.18, metrics.settlingTime * 1.08));
+  const duration = Math.min(4.5, Math.max(0.18, metrics.settlingTime * 1.08));
   const denseCount = 240;
   const pts = new Array(denseCount + 1);
 
@@ -164,16 +169,13 @@ export function sampleCSSLinearStops(params, maxError = 0.006, maxStops = 28) {
     pts[i] = [u, x];
   }
 
-  const keep = new Set([0, denseCount]);
-
-  function subdivide(lo, hi) {
-    if (hi - lo <= 1 || keep.size >= maxStops) return;
+  const keep = [0, denseCount];
+  const worstOfSegment = (lo, hi) => {
     const [u0, y0] = pts[lo];
     const [u1, y1] = pts[hi];
     const du = Math.max(1e-12, u1 - u0);
     let worstIdx = -1;
     let worstErr = 0.0;
-
     for (let idx = lo + 1; idx < hi; idx++) {
       const frac = (pts[idx][0] - u0) / du;
       const interp = y0 + (y1 - y0) * frac;
@@ -183,16 +185,29 @@ export function sampleCSSLinearStops(params, maxError = 0.006, maxStops = 28) {
         worstIdx = idx;
       }
     }
+    return { worstIdx, worstErr };
+  };
 
-    if (worstErr > maxError && worstIdx > lo) {
-      keep.add(worstIdx);
-      subdivide(lo, worstIdx);
-      subdivide(worstIdx, hi);
+  while (keep.length < maxStops) {
+    let bestSeg = -1;
+    let bestSplit = -1;
+    let bestErr = maxError;
+    for (let sIdx = 0; sIdx < keep.length - 1; sIdx++) {
+      const lo = keep[sIdx];
+      const hi = keep[sIdx + 1];
+      if (hi - lo <= 1) continue;
+      const { worstIdx, worstErr } = worstOfSegment(lo, hi);
+      if (worstErr > bestErr && worstIdx > lo) {
+        bestErr = worstErr;
+        bestSplit = worstIdx;
+        bestSeg = sIdx;
+      }
     }
+    if (bestSeg < 0) break;
+    keep.splice(bestSeg + 1, 0, bestSplit);
   }
 
-  subdivide(0, denseCount);
-  const sorted = Array.from(keep).sort((a, b) => a - b);
+  const sorted = keep;
   const stops = sorted.map((idx) => ({
     value: pts[idx][1],
     percent: pts[idx][0] * 100.0,

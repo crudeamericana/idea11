@@ -13,7 +13,7 @@ function pushToken(out, type, text) {
   }
 }
 
-function tokenizeCodeLine(line, format) {
+function tokenizeCodeLine(line, format, state) {
   const tokens = [];
   if (format === 'aiSpec') {
     if (line.startsWith('#')) {
@@ -36,9 +36,44 @@ function tokenizeCodeLine(line, format) {
     return tokens;
   }
 
-  const trimmed = line.trimStart();
-  if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') && format === 'cssLinear') {
+  // Handle continuing or opening block comments across lines (CSS, Swift, JS)
+  if (state.inBlockComment) {
+    const closeIdx = line.indexOf('*/');
+    if (closeIdx >= 0) {
+      pushToken(tokens, 'comment', line.slice(0, closeIdx + 2));
+      state.inBlockComment = false;
+      const rest = line.slice(closeIdx + 2);
+      if (rest) {
+        tokens.push(...tokenizeCodeLine(rest, format, state));
+      }
+      return tokens;
+    }
     pushToken(tokens, 'comment', line);
+    return tokens;
+  }
+
+  const trimmed = line.trimStart();
+  if (trimmed.startsWith('//')) {
+    pushToken(tokens, 'comment', line);
+    return tokens;
+  }
+
+  const openIdx = line.indexOf('/*');
+  if (openIdx >= 0) {
+    if (openIdx > 0) {
+      tokenizeGeneric(line.slice(0, openIdx), format, tokens);
+    }
+    const closeIdx = line.indexOf('*/', openIdx + 2);
+    if (closeIdx >= 0) {
+      pushToken(tokens, 'comment', line.slice(openIdx, closeIdx + 2));
+      const rest = line.slice(closeIdx + 2);
+      if (rest) {
+        tokens.push(...tokenizeCodeLine(rest, format, state));
+      }
+    } else {
+      pushToken(tokens, 'comment', line.slice(openIdx));
+      state.inBlockComment = true;
+    }
     return tokens;
   }
 
@@ -112,7 +147,8 @@ function tokenizeGeneric(text, format, tokens) {
 
 export function tokenizeCode(code, format) {
   const lines = String(code ?? '').split('\n');
-  return lines.map((line) => tokenizeCodeLine(line, format));
+  const state = { inBlockComment: false };
+  return lines.map((line) => tokenizeCodeLine(line, format, state));
 }
 
 /**

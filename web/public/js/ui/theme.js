@@ -1,5 +1,4 @@
 export function getCanvasPalette() {
-  const cs = getComputedStyle(document.documentElement);
   const meta = document.querySelector('meta[name="color-scheme"]');
   const scheme = meta?.content || 'light dark';
   const osDark =
@@ -8,13 +7,6 @@ export function getCanvasPalette() {
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isDark = scheme === 'dark' || (scheme === 'light dark' && osDark);
 
-  const read = (name, fallback) => {
-    const val = cs.getPropertyValue(name).trim();
-    return val || fallback;
-  };
-
-  // Resolve exact hex strings per active mode for 100% reliable Canvas 2D stroke/fill across browsers
-  void read;
   if (isDark) {
     return {
       isDark: true,
@@ -29,16 +21,16 @@ export function getCanvasPalette() {
       textMuted: '#8E8E98',
       curveA: '#F2F2F4',
       curveAFill: 'rgba(242, 242, 244, 0.045)',
-      curveB: '#4C8DFF',
+      curveB: '#5E9BFF',
       trail: '#F59E0B',
       pillBg: '#262930',
       pillText: '#F2F2F4',
       pillBorder: 'rgba(255, 255, 255, 0.16)',
       specimenAFg: '#0D0E10',
       specimenABg: '#F2F2F4',
-      specimenBBg: 'rgba(76, 141, 255, 0.12)',
-      specimenBBorder: '#4C8DFF',
-      specimenBText: '#9CC2FF',
+      specimenBBg: '#151D2D',
+      specimenBBorder: '#5E9BFF',
+      specimenBText: '#A8CBFF',
       crosshairRing: 'rgba(13, 14, 16, 0.72)',
       crosshairStroke: '#FFFFFF',
     };

@@ -161,7 +161,7 @@ export class LibraryView {
         curve.sourceType === 'builtIn'
           ? 'Preset'
           : curve.sourceType === 'extractedVideo'
-            ? curve.fitR2
+            ? curve.fitR2 !== null && Number.isFinite(curve.fitR2)
               ? `Video R² ${curve.fitR2.toFixed(3)}`
               : 'Video'
             : 'Saved';
@@ -190,9 +190,11 @@ export class LibraryView {
       actions.className = 'lib-card-actions';
 
       const btnA = makeBtn('Load A', 'text-btn accent-link', () => this.onLoadA(curve));
-      const btnB = makeBtn('Compare B', 'text-btn', () => this.onLoadB(curve));
+      const btnB = makeBtn('vs B', 'text-btn', () => this.onLoadB(curve));
       const btnShare = makeBtn('Share', 'text-btn', () => this.onShare(curve));
-      const btnDup = makeBtn('Duplicate', 'text-btn', () => this.onDuplicate(curve));
+      const btnDup = makeBtn('Dup', 'text-btn', () => this.onDuplicate(curve));
+      btnB.title = 'Compare as Ghost B';
+      btnDup.title = 'Duplicate curve';
       actions.append(btnA, btnB, btnShare, btnDup);
 
       if (curve.sourceType !== 'builtIn') {

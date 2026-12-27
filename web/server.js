@@ -40,58 +40,74 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
   'Cross-Origin-Opener-Policy': 'same-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
 };
 
-function sendBuffer(req, res, statusCode, rawBuffer, ext, cacheControl) {
-  const etag = `"${crypto.createHash('sha1').update(rawBuffer).digest('hex').slice(0, 16)}"`;
+// In-memory cache keyed by absolute file path, invalidated when mtimeMs/size changes
+const assetCache = new Map();
+
+function loadCachedAsset(filePath, ext) {
+  const stat = fs.statSync(filePath);
+  const existing = assetCache.get(filePath);
+  if (existing && existing.mtimeMs === stat.mtimeMs && existing.size === stat.size) {
+    return existing;
+  }
+  const raw = fs.readFileSync(filePath);
+  const etag = `"${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)}"`;
+  const canCompress = COMPRESSIBLE.has(ext) && raw.length >= 256;
+  const br = canCompress
+    ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+    : null;
+  const gzip = canCompress ? zlib.gzipSync(raw, { level: 6 }) : null;
+  const entry = { mtimeMs: stat.mtimeMs, size: stat.size, raw, br, gzip, etag };
+  assetCache.set(filePath, entry);
+  return entry;
+}
+
+function sendAsset(req, res, statusCode, entry, ext, cacheControl) {
   const headers = {
     ...SECURITY_HEADERS,
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
     'Cache-Control': cacheControl,
-    ETag: etag,
+    ETag: entry.etag,
     Vary: 'Accept-Encoding',
   };
 
-  if (req.headers['if-none-match'] === etag && statusCode === 200) {
+  if (req.headers['if-none-match'] === entry.etag && statusCode === 200) {
     res.writeHead(304, headers);
     res.end();
     return;
   }
 
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
-  const canCompress = COMPRESSIBLE.has(ext) && rawBuffer.length >= 256;
-
-  if (canCompress && /\bbr\b/.test(acceptEncoding)) {
-    const compressed = zlib.brotliCompressSync(rawBuffer, {
-      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
-    });
+  if (entry.br && /\bbr\b/.test(acceptEncoding)) {
     headers['Content-Encoding'] = 'br';
-    headers['Content-Length'] = compressed.length;
+    headers['Content-Length'] = entry.br.length;
     res.writeHead(statusCode, headers);
-    res.end(req.method === 'HEAD' ? undefined : compressed);
+    res.end(req.method === 'HEAD' ? undefined : entry.br);
     return;
   }
 
-  if (canCompress && /\bgzip\b/.test(acceptEncoding)) {
-    const compressed = zlib.gzipSync(rawBuffer, { level: 6 });
+  if (entry.gzip && /\bgzip\b/.test(acceptEncoding)) {
     headers['Content-Encoding'] = 'gzip';
-    headers['Content-Length'] = compressed.length;
+    headers['Content-Length'] = entry.gzip.length;
     res.writeHead(statusCode, headers);
-    res.end(req.method === 'HEAD' ? undefined : compressed);
+    res.end(req.method === 'HEAD' ? undefined : entry.gzip);
     return;
   }
 
-  headers['Content-Length'] = rawBuffer.length;
+  headers['Content-Length'] = entry.raw.length;
   res.writeHead(statusCode, headers);
-  res.end(req.method === 'HEAD' ? undefined : rawBuffer);
+  res.end(req.method === 'HEAD' ? undefined : entry.raw);
 }
 
 function sendJSON(req, res, statusCode, payload) {
-  const buf = Buffer.from(JSON.stringify(payload), 'utf8');
-  sendBuffer(req, res, statusCode, buf, '.json', 'no-store');
+  const raw = Buffer.from(JSON.stringify(payload), 'utf8');
+  const etag = `"${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)}"`;
+  sendAsset(req, res, statusCode, { raw, br: null, gzip: null, etag }, '.json', 'no-store');
 }
 
 function resolveSafeStaticPath(requestPath) {
@@ -106,7 +122,6 @@ function resolveSafeStaticPath(requestPath) {
     return { status: 400, filePath: null };
   }
 
-  // Reject raw traversal segments explicitly even before normalization
   const rawSegments = requestPath.split(/[\\/]+/);
   if (rawSegments.some((seg) => seg === '..' || seg.toLowerCase() === '%2e%2e')) {
     return { status: 403, filePath: null };
@@ -138,12 +153,11 @@ export function createServer() {
     const qIdx = rawUrl.indexOf('?');
     const rawPathname = qIdx >= 0 ? rawUrl.slice(0, qIdx) : rawUrl;
 
-    if (rawPathname === '/healthz') {
+    if (rawPathname === '/healthz' || rawPathname === '/health' || rawPathname === '/api/health') {
       sendJSON(req, res, 200, { ok: true, app: 'vernier' });
       return;
     }
 
-    // Check raw encoded traversal sequences before URL parsing strips them
     if (/%2e%2e|\.\./i.test(rawPathname)) {
       sendJSON(req, res, 403, { error: 'Forbidden' });
       return;
@@ -175,13 +189,12 @@ export function createServer() {
     }
 
     if (!stat || !stat.isFile()) {
-      // SPA fallback only for extensionless non-asset routes
       const ext = path.extname(rawPathname);
       if (!ext) {
         const indexPath = path.join(PUBLIC_DIR, 'index.html');
         try {
-          const indexBuf = fs.readFileSync(indexPath);
-          sendBuffer(req, res, 200, indexBuf, '.html', 'no-cache');
+          const entry = loadCachedAsset(indexPath, '.html');
+          sendAsset(req, res, 200, entry, '.html', 'no-cache');
           return;
         } catch {
           sendJSON(req, res, 500, { error: 'Missing index.html' });
@@ -193,12 +206,17 @@ export function createServer() {
     }
 
     const ext = path.extname(targetPath).toLowerCase();
-    const isHtml = ext === '.html';
-    const cacheControl = isHtml ? 'no-cache' : 'public, max-age=3600';
+    // Always revalidate HTML/JS/CSS with ETag so deploys never mix stale assets
+    const cacheControl =
+      ext === '.html'
+        ? 'no-cache'
+        : ext === '.js' || ext === '.css' || ext === '.mjs'
+          ? 'public, max-age=0, must-revalidate'
+          : 'public, max-age=3600';
 
     try {
-      const data = fs.readFileSync(targetPath);
-      sendBuffer(req, res, 200, data, ext, cacheControl);
+      const entry = loadCachedAsset(targetPath, ext);
+      sendAsset(req, res, 200, entry, ext, cacheControl);
     } catch {
       sendJSON(req, res, 500, { error: 'Failed to read asset' });
     }

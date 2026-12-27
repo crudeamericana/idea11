@@ -28,7 +28,7 @@ test('all 5 export formats are strictly branded Vernier with zero Escapement lea
   assert.ok(appKit.includes('vernier.move'));
 });
 
-test('highlighter preserves raw text verbatim without losing characters or executing HTML', () => {
+test('highlighter preserves raw text verbatim, handles multiline block comments, and stays XSS-safe', () => {
   const malicious = '// Vernier · <img src=x onerror=alert(1)>\nlet spring = Spring(duration: 0.42, bounce: 0.28)';
   const lines = tokenizeCode(malicious, 'swiftUI');
   const reconstructed = lines.map((tokens) => tokens.map((t) => t.text).join('')).join('\n');
@@ -36,9 +36,23 @@ test('highlighter preserves raw text verbatim without losing characters or execu
   assert.ok(lines[0].some((t) => t.type === 'comment'));
   assert.ok(lines[1].some((t) => t.type === 'keyword' && t.text === 'let'));
   assert.ok(lines[1].some((t) => t.type === 'type' && t.text === 'Spring'));
+
+  const css = '/* Vernier · Detent Snap\n   max error 0.70% */\n.motion { transition: transform 400ms linear(0, 1); }';
+  const cssLines = tokenizeCode(css, 'cssLinear');
+  assert.deepEqual(cssLines[0].map((t) => t.type), ['comment']);
+  assert.deepEqual(cssLines[1].map((t) => t.type), ['comment']);
+  assert.ok(cssLines[2].some((t) => t.type === 'prop'));
 });
 
-test('URL state round-trips valid params and sanitizes malicious/NaN inputs', () => {
+test('exporter neutralizes comment-injection sequences in names', () => {
+  const evilName = 'Foo\nbar */ .hack { color: red } /*';
+  const cssOut = exportCode('cssLinear', evilName, DEFAULT_SPRING_A);
+  assert.equal(cssOut.includes('\nbar'), false);
+  const firstClose = cssOut.indexOf('*/');
+  assert.ok(firstClose > cssOut.indexOf('max error'), 'Name broke out of CSS block comment');
+});
+
+test('URL state round-trips valid params and sanitizes malicious/NaN/empty inputs', () => {
   const q = encodeCurveToQuery({
     params: { duration: 0.56, bounce: 0.34, mass: 1.5, initialVelocity: 2.5 },
     idiom: 'pendulum',
@@ -54,12 +68,15 @@ test('URL state round-trips valid params and sanitizes malicious/NaN inputs', ()
   assert.equal(parsed.abEnabled, true);
   assert.equal(parsed.name.includes('<'), false);
 
-  const hostile = decodeCurveFromQuery('?d=NaN&b=999&m=-5&idiom=__proto__&ab=0');
+  const hostile = decodeCurveFromQuery('?d=NaN&b=999&m=-5&v=&idiom=__proto__&ab=0&name=x%0Aalert(1)*/y');
   assert.equal(hostile.params.duration, 0.42);
   assert.equal(hostile.params.bounce, 0.85);
   assert.equal(hostile.params.mass, 0.2);
+  assert.equal(hostile.params.initialVelocity, 0.0);
   assert.equal(hostile.idiom, null);
   assert.equal(hostile.abEnabled, false);
+  assert.equal(hostile.name.includes('\n'), false);
+  assert.equal(hostile.name.includes('*/'), false);
 });
 
 test('LibraryStore handles 500-curve stress test, duplicate ID import, delete/restore, and corrupt recovery', () => {

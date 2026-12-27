@@ -17,7 +17,11 @@ export function encodeCurveToQuery({
   if (VALID_IDIOMS.includes(idiom) && idiom !== 'card') sp.set('idiom', idiom);
   if (!abEnabled) sp.set('ab', '0');
   else sp.set('ab', '1');
-  const cleanName = String(name || '').trim().replace(/[<>]/g, '').slice(0, 60);
+  const cleanName = String(name || '')
+    .replace(/[\r\n\u0000-\u001f\u007f<>]+/g, ' ')
+    .replace(/\*\//g, '* /')
+    .trim()
+    .slice(0, 60);
   if (cleanName) sp.set('name', cleanName);
   return `?${sp.toString()}`;
 }
@@ -30,7 +34,9 @@ export function decodeCurveFromQuery(search) {
 
   const parseNum = (key, fallback) => {
     if (!sp.has(key)) return fallback;
-    const val = Number(sp.get(key));
+    const raw = sp.get(key);
+    if (raw === null || raw.trim() === '') return fallback;
+    const val = Number(raw);
     return Number.isFinite(val) ? val : fallback;
   };
 
@@ -53,7 +59,13 @@ export function decodeCurveFromQuery(search) {
   }
 
   const rawName = sp.get('name');
-  const name = rawName ? String(rawName).trim().replace(/[<>]/g, '').slice(0, 60) : null;
+  const name = rawName
+    ? String(rawName)
+        .replace(/[\r\n\u0000-\u001f\u007f<>]+/g, ' ')
+        .replace(/\*\//g, '* /')
+        .trim()
+        .slice(0, 60)
+    : null;
 
   return { params, idiom, abEnabled, name };
 }

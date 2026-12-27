@@ -213,6 +213,7 @@ export function trackFramesToCentroids(frames, { threshold = 55 } = {}) {
     for (let fIdx = 0; fIdx < frames.length; fIdx++) {
       const frame = frames[fIdx];
       const { width, height, data, time } = frame;
+      if (mode === 'frame0' && (width !== w0 || height !== h0)) continue;
       const stepY = Math.max(1, Math.floor(height / 120));
       const stepX = Math.max(1, Math.floor(width / 200));
 
@@ -355,6 +356,41 @@ export function refitAxis(session, preferredAxis = 'auto') {
   };
 }
 
+function drawSyntheticScene(ctx, width, height, clip, progress) {
+  ctx.fillStyle = '#141518';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = Math.max(1, width / 320);
+  ctx.beginPath();
+  if (clip.isVertical) {
+    ctx.moveTo(width / 2, (24 * height) / 180);
+    ctx.lineTo(width / 2, height - (24 * height) / 180);
+  } else {
+    ctx.moveTo((28 * width) / 320, height / 2);
+    ctx.lineTo(width - (28 * width) / 320, height / 2);
+  }
+  ctx.stroke();
+
+  const s = width / 320;
+  const w = (clip.isVertical ? 96 : 64) * s;
+  const h = (clip.isVertical ? 46 : 44) * s;
+  const x = clip.isVertical
+    ? width / 2 - w / 2
+    : 42 * s + progress * (width - 84 * s - w);
+  const y = clip.isVertical
+    ? height - 26 * s - h - progress * (height - 56 * s - h)
+    : height / 2 - h / 2;
+
+  ctx.fillStyle = '#F2F3F5';
+  roundRect(ctx, x, y, w, h, 9 * s);
+  ctx.fill();
+
+  ctx.fillStyle = '#0066CC';
+  roundRect(ctx, x + 10 * s, y + 12 * s, w - 20 * s, 6 * s, 3 * s);
+  ctx.fill();
+}
+
 /**
  * Generates genuine 90-frame pixel buffers onto an offscreen canvas with the target spring,
  * then runs them through the EXACT same pixel-differencing tracker used for real user videos.
@@ -372,7 +408,6 @@ export async function analyzeSyntheticClip(clipId, preferredAxis = 'auto', onPro
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const frames = [];
-  const snapshots = [];
 
   for (let i = 0; i < frameCount; i++) {
     const t = i / fps;
@@ -383,60 +418,24 @@ export async function analyzeSyntheticClip(clipId, preferredAxis = 'auto', onPro
       params: clip.truth,
     }).position;
 
-    // Flat studio matte dark background (zero gradients)
-    ctx.fillStyle = '#141518';
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle static guide rail so frame looks like a real UI recording
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    if (clip.isVertical) {
-      ctx.beginPath();
-      ctx.moveTo(width / 2, 24);
-      ctx.lineTo(width / 2, height - 24);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(28, height / 2);
-      ctx.lineTo(width - 28, height / 2);
-      ctx.stroke();
-    }
-
-    // Moving UI specimen element
-    const w = clip.isVertical ? 96 : 64;
-    const h = clip.isVertical ? 46 : 44;
-    const x = clip.isVertical
-      ? width / 2 - w / 2
-      : 42 + progress * (width - 84 - w);
-    const y = clip.isVertical
-      ? height - 26 - h - progress * (height - 56 - h)
-      : height / 2 - h / 2;
-
-    ctx.fillStyle = '#F2F3F5';
-    roundRect(ctx, x, y, w, h, 9);
-    ctx.fill();
-
-    ctx.fillStyle = '#0066CC';
-    roundRect(ctx, x + 10, y + 12, w - 20, 6, 3);
-    ctx.fill();
-
+    drawSyntheticScene(ctx, width, height, clip, progress);
     const img = ctx.getImageData(0, 0, width, height);
     frames.push({ time: t, width, height, data: img.data });
 
     if (i % 15 === 0 && onProgress) {
       onProgress((i + 1) / frameCount);
-      // Yield to paint loop so progress indicator feels instantaneous
       await new Promise((r) => setTimeout(r, 0));
     }
-
-    // Save frame image data lazily only when needed by re-drawing peak index later
-    snapshots.push(null);
   }
 
   const tracked = trackFramesToCentroids(frames);
   if (onProgress) onProgress(0.95);
 
-  // Render clean snapshot of peak frame
+  // Render crisp 2x (640x360) snapshot of the peak frame for razor-sharp retina display
+  const hiCanvas = document.createElement('canvas');
+  hiCanvas.width = 640;
+  hiCanvas.height = 360;
+  const hiCtx = hiCanvas.getContext('2d');
   const peakT = tracked.peakIndex / fps;
   const peakProg = solveSpringState(peakT - clip.startTime, {
     x0: 0.0,
@@ -444,32 +443,7 @@ export async function analyzeSyntheticClip(clipId, preferredAxis = 'auto', onPro
     target: 1.0,
     params: clip.truth,
   }).position;
-  ctx.fillStyle = '#141518';
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  if (clip.isVertical) {
-    ctx.moveTo(width / 2, 24);
-    ctx.lineTo(width / 2, height - 24);
-  } else {
-    ctx.moveTo(28, height / 2);
-    ctx.lineTo(width - 28, height / 2);
-  }
-  ctx.stroke();
-
-  const w = clip.isVertical ? 96 : 64;
-  const h = clip.isVertical ? 46 : 44;
-  const x = clip.isVertical ? width / 2 - w / 2 : 42 + peakProg * (width - 84 - w);
-  const y = clip.isVertical
-    ? height - 26 - h - peakProg * (height - 56 - h)
-    : height / 2 - h / 2;
-  ctx.fillStyle = '#F2F3F5';
-  roundRect(ctx, x, y, w, h, 9);
-  ctx.fill();
-  ctx.fillStyle = '#0066CC';
-  roundRect(ctx, x + 10, y + 12, w - 20, 6, 3);
-  ctx.fill();
+  drawSyntheticScene(hiCtx, 640, 360, clip, peakProg);
 
   const session = {
     clipName: clip.name,
@@ -477,7 +451,7 @@ export async function analyzeSyntheticClip(clipId, preferredAxis = 'auto', onPro
     centroids: tracked.centroids,
     peakIndex: tracked.peakIndex,
     peakCrosshair: tracked.peakCrosshair,
-    peakFrameURL: canvas.toDataURL('image/png'),
+    peakFrameURL: hiCanvas.toDataURL('image/png'),
   };
 
   if (onProgress) onProgress(1.0);
@@ -495,7 +469,14 @@ export async function analyzeVideoFile(file, preferredAxis = 'auto', onProgress 
       'Choose a valid .mov, .mp4, or .webm screen recording.'
     );
   }
+  if (file.size > 100 * 1024 * 1024) {
+    throw new VideoAnalysisError(
+      'unreadableFile',
+      'Please choose a trimmed clip smaller than 100 MB.'
+    );
+  }
 
+  const deadline = Date.now() + 25000;
   const objectURL = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.muted = true;
@@ -557,6 +538,9 @@ export async function analyzeVideoFile(file, preferredAxis = 'auto', onProgress 
     const frames = [];
 
     for (let i = 0; i < targetFrames; i++) {
+      if (Date.now() > deadline) {
+        throw new VideoAnalysisError('unreadableFile', 'Video decoding timed out. Try a shorter clip.');
+      }
       const t = (duration * i) / (targetFrames - 1);
       await seekVideo(video, t);
       ctx.drawImage(video, 0, 0, width, height);
@@ -568,7 +552,12 @@ export async function analyzeVideoFile(file, preferredAxis = 'auto', onProgress 
     const tracked = trackFramesToCentroids(frames);
     const peakTime = (duration * tracked.peakIndex) / (targetFrames - 1);
     await seekVideo(video, peakTime);
-    ctx.drawImage(video, 0, 0, width, height);
+    const hiCanvas = document.createElement('canvas');
+    const hiW = Math.min(640, video.videoWidth);
+    const hiScale = hiW / video.videoWidth;
+    hiCanvas.width = Math.max(32, Math.round(video.videoWidth * hiScale));
+    hiCanvas.height = Math.max(24, Math.round(video.videoHeight * hiScale));
+    hiCanvas.getContext('2d').drawImage(video, 0, 0, hiCanvas.width, hiCanvas.height);
 
     const session = {
       clipName: file.name.replace(/\.(mov|mp4|m4v|webm)$/i, ''),
@@ -576,7 +565,7 @@ export async function analyzeVideoFile(file, preferredAxis = 'auto', onProgress 
       centroids: tracked.centroids,
       peakIndex: tracked.peakIndex,
       peakCrosshair: tracked.peakCrosshair,
-      peakFrameURL: canvas.toDataURL('image/png'),
+      peakFrameURL: hiCanvas.toDataURL('image/png'),
     };
 
     if (onProgress) onProgress(1.0);

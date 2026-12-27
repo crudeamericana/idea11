@@ -261,13 +261,16 @@ export class ReverseEngineerView {
     };
 
     if (r.previewFrameURL) {
+      const token = (this._frameRenderToken = (this._frameRenderToken || 0) + 1);
       const img = new Image();
       img.onload = () => {
+        if (this._frameRenderToken !== token) return;
         ctx.drawImage(img, 0, 0, width, height);
         drawCrosshair();
       };
       img.src = r.previewFrameURL;
     } else {
+      this._frameRenderToken = (this._frameRenderToken || 0) + 1;
       drawCrosshair();
     }
   }

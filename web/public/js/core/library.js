@@ -10,23 +10,42 @@ function makeID() {
   return `curve-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
+const PRESET_IDS = new Set(MOTION_PRESETS.map((p) => p.id));
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_IMPORT_COUNT = 1000;
+
+function sanitizeText(value, maxLen) {
+  return String(value || '')
+    .replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\*\//g, '* /')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function normalizeCurve(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const name = String(raw.name || '').trim().slice(0, 80);
+  const name = sanitizeText(raw.name, 80);
   if (!name) return null;
   const sourceType =
     raw.sourceType === 'extractedVideo' || raw.sourceType === 'builtIn'
       ? raw.sourceType
       : 'custom';
+  const rawId = typeof raw.id === 'string' && raw.id.length > 0 && raw.id.length <= 80 ? raw.id : '';
   return {
-    id: typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : makeID(),
+    id: rawId && !PRESET_IDS.has(rawId) ? rawId : makeID(),
     name,
     params: clampParams(raw.params || raw),
-    notes: String(raw.notes || '').slice(0, 240),
-    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+    notes: sanitizeText(raw.notes, 240),
+    createdAt:
+      typeof raw.createdAt === 'string' && raw.createdAt.length <= 40
+        ? raw.createdAt
+        : new Date().toISOString(),
     sourceType,
-    fitR2: typeof raw.fitR2 === 'number' && Number.isFinite(raw.fitR2) ? raw.fitR2 : null,
-    clipFilename: typeof raw.clipFilename === 'string' ? raw.clipFilename.slice(0, 120) : null,
+    fitR2:
+      typeof raw.fitR2 === 'number' && Number.isFinite(raw.fitR2)
+        ? Math.max(0, Math.min(1, raw.fitR2))
+        : null,
+    clipFilename: typeof raw.clipFilename === 'string' ? sanitizeText(raw.clipFilename, 120) : null,
   };
 }
 
@@ -97,12 +116,12 @@ export class LibraryStore {
   rename(id, name, notes = null) {
     const idx = this.savedCurves.findIndex((c) => c.id === id);
     if (idx < 0) return null;
-    const trimmed = String(name || '').trim().slice(0, 80);
+    const trimmed = sanitizeText(name, 80);
     if (!trimmed) return null;
     this.savedCurves[idx] = {
       ...this.savedCurves[idx],
       name: trimmed,
-      notes: notes !== null ? String(notes).slice(0, 240) : this.savedCurves[idx].notes,
+      notes: notes !== null ? sanitizeText(notes, 240) : this.savedCurves[idx].notes,
     };
     this._persist();
     return this.savedCurves[idx];
@@ -149,12 +168,19 @@ export class LibraryStore {
   }
 
   importJSON(jsonText) {
-    const parsed = JSON.parse(String(jsonText));
+    const text = String(jsonText);
+    if (text.length > MAX_IMPORT_BYTES) {
+      throw new Error('JSON file exceeds 2 MB limit.');
+    }
+    const parsed = JSON.parse(text);
     if (!Array.isArray(parsed)) {
       throw new Error('Expected a JSON array of saved curves.');
     }
+    if (parsed.length > MAX_IMPORT_COUNT) {
+      throw new Error(`Import is limited to ${MAX_IMPORT_COUNT} curves at once.`);
+    }
     let added = 0;
-    const existingIds = new Set(this.savedCurves.map((c) => c.id));
+    const existingIds = new Set([...this.savedCurves.map((c) => c.id), ...PRESET_IDS]);
     for (const raw of parsed) {
       const curve = normalizeCurve(raw);
       if (!curve) continue;

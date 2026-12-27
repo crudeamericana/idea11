@@ -34,12 +34,18 @@ test('server serves healthz, static assets with security headers, gzip, SPA fall
     assert.equal(health.status, 200);
     assert.deepEqual(JSON.parse(health.body.toString('utf8')), { ok: true, app: 'vernier' });
 
+    const apiHealth = await request(port, '/api/health');
+    assert.equal(apiHealth.status, 200);
+    assert.deepEqual(JSON.parse(apiHealth.body.toString('utf8')), { ok: true, app: 'vernier' });
+
     const home = await request(port, '/');
     assert.equal(home.status, 200);
     assert.match(home.headers['content-type'], /text\/html/);
     assert.equal(home.headers['x-content-type-options'], 'nosniff');
     assert.equal(home.headers['x-frame-options'], 'SAMEORIGIN');
+    assert.ok(home.headers['strict-transport-security']);
     assert.ok(home.headers['content-security-policy']);
+    assert.equal(home.headers['content-security-policy'].includes('unsafe-inline'), false);
     assert.ok(home.headers['etag']);
     assert.match(home.body.toString('utf8'), /<title>Vernier/);
 
@@ -57,10 +63,11 @@ test('server serves healthz, static assets with security headers, gzip, SPA fall
     assert.equal(gz.headers['content-encoding'], 'gzip');
     assert.match(gz.headers['content-type'], /text\/css/);
 
-    // JS MIME
+    // JS MIME & must-revalidate
     const js = await request(port, '/js/app.js');
     assert.equal(js.status, 200);
     assert.match(js.headers['content-type'], /javascript/);
+    assert.match(js.headers['cache-control'], /must-revalidate/);
 
     // SPA fallback
     const spa = await request(port, '/bench/detent');

@@ -41,12 +41,15 @@ class VernierApp {
     this.lastUndoSnapshot = null;
     this.toastTimer = null;
     this.toastUndoFn = null;
+    this.toastHovered = false;
+    this.toastTimeoutMs = 2400;
     this.renameTargetId = null;
 
     this.rafId = null;
     this.lastFrameTime = 0;
 
     this.reduceMotionMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.narrowSidebarMQ = window.matchMedia('(max-width: 1120px)');
     this.audio = new VernierAudioEngine();
     this.audio.setReduceMotion(this.reduceMotionMQ.matches);
 
@@ -72,11 +75,11 @@ class VernierApp {
     this._setupKeyboard();
     this._setupResize();
 
+    this._syncSidebarExpandedAria();
     this.renderPresets();
     this.syncControlsFromParams();
     this.renderAll();
 
-    // Auto-fire subtle intro reveal only when motion is allowed
     if (!this.reduceMotionMQ.matches) {
       this.simulation.fireFromOrigin(1.0);
       this._ensureLoop();
@@ -109,6 +112,24 @@ class VernierApp {
     this.toastBar = document.getElementById('toast-bar');
     this.toastMessage = document.getElementById('toast-message');
     this.toastUndoBtn = document.getElementById('toast-undo');
+
+    // Pause toast auto-dismiss while hovering or focusing inside the toast (WCAG 2.2.1 / UX)
+    this.toastBar.addEventListener('pointerenter', () => {
+      this.toastHovered = true;
+      clearTimeout(this.toastTimer);
+    });
+    this.toastBar.addEventListener('pointerleave', () => {
+      this.toastHovered = false;
+      this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+    });
+    this.toastBar.addEventListener('focusin', () => {
+      this.toastHovered = true;
+      clearTimeout(this.toastTimer);
+    });
+    this.toastBar.addEventListener('focusout', () => {
+      this.toastHovered = false;
+      this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+    });
 
     this.toastUndoBtn.addEventListener('click', () => {
       if (this.toastUndoFn) {
@@ -187,7 +208,11 @@ class VernierApp {
         });
         if (saved) {
           this.libraryView.render();
-          this.showToast(`Saved “${saved.name}” to Library`);
+          if (this.store.lastError) {
+            this.showToast(this.store.lastError);
+          } else {
+            this.showToast(`Saved “${saved.name}” to Library`);
+          }
         }
       },
       onCopy: (code, msg) => this.copyText(code, msg),
@@ -225,7 +250,7 @@ class VernierApp {
         const copy = this.store.duplicate(curve.id);
         if (copy) {
           this.libraryView.render();
-          this.showToast(`Duplicated as “${copy.name}”`);
+          this.showToast(this.store.lastError || `Duplicated as “${copy.name}”`);
         }
       },
       onDelete: (curve) => {
@@ -244,13 +269,14 @@ class VernierApp {
       onToast: (msg) => this.showToast(msg),
     });
 
-    // Mode tabs with roving keyboard support
+    // Mode tabs with roving keyboard support (stopPropagation prevents bubbling into Bench frame stepping!)
     const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
     modeTabs.forEach((tab, idx) => {
       tab.addEventListener('click', () => this.switchMode(tab.dataset.mode));
       tab.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
+          e.stopPropagation();
           const dir = e.key === 'ArrowRight' ? 1 : -1;
           const next = modeTabs[(idx + dir + modeTabs.length) % modeTabs.length];
           next.focus();
@@ -259,13 +285,14 @@ class VernierApp {
       });
     });
 
-    // Export format tabs
+    // Export format tabs with roving keyboard support
     const expTabs = Array.from(document.querySelectorAll('[data-format]'));
     expTabs.forEach((tab, idx) => {
       tab.addEventListener('click', () => this.setExportFormat(tab.dataset.format));
       tab.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
+          e.stopPropagation();
           const dir = e.key === 'ArrowRight' ? 1 : -1;
           const next = expTabs[(idx + dir + expTabs.length) % expTabs.length];
           next.focus();
@@ -274,7 +301,7 @@ class VernierApp {
       });
     });
 
-    // Topbar controls
+    // Topbar & Bench controls
     document.getElementById('btn-toggle-sidebar').addEventListener('click', () => this.toggleSidebar());
     document.getElementById('btn-toggle-inspector').addEventListener('click', () => this.toggleInspector());
     document.getElementById('btn-toggle-ab').addEventListener('click', () => this.toggleCompare());
@@ -290,7 +317,6 @@ class VernierApp {
     document.getElementById('btn-reset').addEventListener('click', () => this.resetParameters());
     document.getElementById('btn-save-curve').addEventListener('click', () => this._openSaveDialog());
 
-    // Drag-and-drop video onto the Bench sidebar hint jumps to Reverse and analyzes
     const sideDrop = document.getElementById('btn-sidebar-drop');
     sideDrop.addEventListener('dragover', (e) => e.preventDefault());
     sideDrop.addEventListener('drop', (e) => {
@@ -302,16 +328,14 @@ class VernierApp {
       }
     });
 
-    // Parameter unit mode
     document.getElementById('btn-param-perceptual').addEventListener('click', () => this.setParamMode('perceptual'));
     document.getElementById('btn-param-physical').addEventListener('click', () => this.setParamMode('physical'));
 
-    // Idiom buttons
     document.querySelectorAll('[data-idiom]').forEach((btn) => {
       btn.addEventListener('click', () => this.setIdiom(btn.dataset.idiom));
     });
 
-    // Sliders
+    // Perceptual sliders
     this._bindSlider('slider-duration', () => {
       this._applyParamsA({ ...this.simulation.paramsA, duration: Number(this._val('slider-duration')) });
     });
@@ -325,30 +349,34 @@ class VernierApp {
       this._applyParamsA({ ...this.simulation.paramsA, mass: Number(this._val('slider-mass')) });
     });
 
+    // Physical sliders derive unmodified fields from true model state (never DOM-clamped neighbor sliders!)
     this._bindSlider('slider-stiffness', () => {
+      const cur = derivePhysical(this.simulation.paramsA);
       const next = fromPhysical({
-        mass: Number(this._val('slider-phys-mass')),
+        mass: cur.mass,
         stiffness: Number(this._val('slider-stiffness')),
-        damping: Number(this._val('slider-damping')),
-        initialVelocity: Number(this._val('slider-phys-velocity')),
+        damping: cur.damping,
+        initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
     });
     this._bindSlider('slider-damping', () => {
+      const cur = derivePhysical(this.simulation.paramsA);
       const next = fromPhysical({
-        mass: Number(this._val('slider-phys-mass')),
-        stiffness: Number(this._val('slider-stiffness')),
+        mass: cur.mass,
+        stiffness: cur.stiffness,
         damping: Number(this._val('slider-damping')),
-        initialVelocity: Number(this._val('slider-phys-velocity')),
+        initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
     });
     this._bindSlider('slider-phys-mass', () => {
+      const cur = derivePhysical(this.simulation.paramsA);
       const next = fromPhysical({
         mass: Number(this._val('slider-phys-mass')),
-        stiffness: Number(this._val('slider-stiffness')),
-        damping: Number(this._val('slider-damping')),
-        initialVelocity: Number(this._val('slider-phys-velocity')),
+        stiffness: cur.stiffness,
+        damping: cur.damping,
+        initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
     });
@@ -359,14 +387,19 @@ class VernierApp {
 
   _bindSlider(id, onInput) {
     const el = document.getElementById(id);
-    el.addEventListener('pointerdown', () => {
-      this.lastUndoSnapshot = {
-        params: { ...this.simulation.paramsA },
-        name: this.activeName,
-        presetId: this.activePresetId,
-      };
-    });
+    const captureUndo = () => {
+      if (!this.lastUndoSnapshot) {
+        this.lastUndoSnapshot = {
+          params: { ...this.simulation.paramsA },
+          name: this.activeName,
+          presetId: this.activePresetId,
+        };
+      }
+    };
+    el.addEventListener('pointerdown', captureUndo);
+    el.addEventListener('keydown', captureUndo);
     el.addEventListener('input', () => {
+      captureUndo();
       this.activePresetId = null;
       onInput();
     });
@@ -375,6 +408,7 @@ class VernierApp {
         this._pushUndoSnapshot(this.lastUndoSnapshot);
         this.lastUndoSnapshot = null;
       }
+      this.renderPresets();
       this.fireFromOrigin();
     });
   }
@@ -391,7 +425,6 @@ class VernierApp {
   }
 
   _setupDialogs() {
-    // Fallback light dismiss for browsers lacking dialog[closedby] (e.g. Safari)
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e, dialog) => {
         const r = dialog.getBoundingClientRect();
@@ -403,12 +436,13 @@ class VernierApp {
           pressedOutside = outside(e, dialog);
         });
         dialog.addEventListener('pointerup', (e) => {
-          if (pressedOutside && outside(e, dialog)) dialog.close();
+          const wasOutside = pressedOutside;
+          pressedOutside = false;
+          if (wasOutside && outside(e, dialog)) dialog.close();
         });
       }
     }
 
-    // Fallback for invoker command="show-modal" where unsupported
     if (!('commandForElement' in HTMLButtonElement.prototype)) {
       document.querySelectorAll('[command="show-modal"]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -421,7 +455,6 @@ class VernierApp {
       });
     }
 
-    // Reset returnValue on close per modern-web-guidance
     document.querySelectorAll('dialog').forEach((dlg) => {
       dlg.addEventListener('close', () => {
         dlg.returnValue = '';
@@ -454,9 +487,10 @@ class VernierApp {
       if (saved) {
         this.activeName = saved.name;
         this.activePresetId = saved.id;
+        this.renderPresets();
         this.renderReadoutsAndCode();
         this.libraryView.render();
-        this.showToast(`Saved “${saved.name}” to Library`);
+        this.showToast(this.store.lastError || `Saved “${saved.name}” to Library`);
       }
       document.getElementById('dialog-save').close();
     });
@@ -473,7 +507,7 @@ class VernierApp {
           this.renderReadoutsAndCode();
         }
         this.libraryView.render();
-        this.showToast(`Renamed to “${updated.name}”`);
+        this.showToast(this.store.lastError || `Renamed to “${updated.name}”`);
       }
       document.getElementById('dialog-rename').close();
     });
@@ -557,7 +591,6 @@ class VernierApp {
 
   _setupKeyboard() {
     document.addEventListener('keydown', (e) => {
-      // Never intercept keys inside open modal dialogs or form inputs
       if (document.querySelector('dialog[open]')) return;
       const target = e.target;
       const inEditable =
@@ -568,8 +601,24 @@ class VernierApp {
 
       const cmd = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
+      const code = e.code;
 
-      // Modified shortcuts
+      // Check Ctrl+Cmd+S BEFORE bare Cmd+S so sidebar toggle is reachable!
+      if (e.ctrlKey && e.metaKey && (key === 's' || code === 'KeyS')) {
+        e.preventDefault();
+        this.toggleSidebar();
+        return;
+      }
+      if (e.altKey && cmd && (code === 'KeyI' || key === 'i')) {
+        e.preventDefault();
+        this.toggleInspector();
+        return;
+      }
+      if (e.altKey && cmd && (code === 'KeyR' || key === 'r')) {
+        e.preventDefault();
+        this.resetParameters();
+        return;
+      }
       if (cmd && key === '1') {
         e.preventDefault();
         this.switchMode('bench');
@@ -595,7 +644,7 @@ class VernierApp {
         this.cycleExportFormat();
         return;
       }
-      if (cmd && key === 's') {
+      if (cmd && key === 's' && !e.altKey) {
         e.preventDefault();
         this._openSaveDialog();
         return;
@@ -604,21 +653,6 @@ class VernierApp {
         e.preventDefault();
         if (e.shiftKey) this.redo();
         else this.undo();
-        return;
-      }
-      if (e.altKey && cmd && key === 'i') {
-        e.preventDefault();
-        this.toggleInspector();
-        return;
-      }
-      if (e.ctrlKey && e.metaKey && key === 's') {
-        e.preventDefault();
-        this.toggleSidebar();
-        return;
-      }
-      if (e.altKey && cmd && key === 'r') {
-        e.preventDefault();
-        this.resetParameters();
         return;
       }
 
@@ -630,11 +664,9 @@ class VernierApp {
         return;
       }
 
-      // Single-key bench shortcuts
       if (this.mode !== 'bench') return;
 
       if (e.key === ' ') {
-        // Avoid double-activating focused buttons
         if (target instanceof HTMLButtonElement) return;
         e.preventDefault();
         this.fireToggle();
@@ -669,9 +701,20 @@ class VernierApp {
     });
     ro.observe(document.getElementById('main-content'));
     window.addEventListener('resize', () => {
+      this._syncSidebarExpandedAria();
       if (this.mode === 'bench') this.renderCanvases();
       else if (this.mode === 'reverse') this.reverseView.refreshTheme();
     });
+    this.narrowSidebarMQ.addEventListener('change', () => this._syncSidebarExpandedAria());
+  }
+
+  _syncSidebarExpandedAria() {
+    const btn = document.getElementById('btn-toggle-sidebar');
+    if (this.narrowSidebarMQ.matches) {
+      btn.setAttribute('aria-expanded', String(this.workspaceGrid.classList.contains('mobile-sidebar-open')));
+    } else {
+      btn.setAttribute('aria-expanded', String(!this.workspaceGrid.classList.contains('sidebar-collapsed')));
+    }
   }
 
   switchMode(mode) {
@@ -714,14 +757,12 @@ class VernierApp {
   }
 
   toggleSidebar() {
-    const isNarrow = window.innerWidth <= 1120;
-    if (isNarrow) {
-      const open = this.workspaceGrid.classList.toggle('mobile-sidebar-open');
-      document.getElementById('btn-toggle-sidebar').setAttribute('aria-expanded', String(open));
+    if (this.narrowSidebarMQ.matches) {
+      this.workspaceGrid.classList.toggle('mobile-sidebar-open');
     } else {
-      const collapsed = this.workspaceGrid.classList.toggle('sidebar-collapsed');
-      document.getElementById('btn-toggle-sidebar').setAttribute('aria-expanded', String(!collapsed));
+      this.workspaceGrid.classList.toggle('sidebar-collapsed');
     }
+    this._syncSidebarExpandedAria();
     requestAnimationFrame(() => this.renderCanvases());
   }
 
@@ -735,6 +776,7 @@ class VernierApp {
     this.compareEnabled = !this.compareEnabled;
     document.getElementById('btn-toggle-ab').setAttribute('aria-pressed', String(this.compareEnabled));
     document.getElementById('compare-subtitle').hidden = !this.compareEnabled;
+    this.renderPresets();
     this.renderCanvases();
   }
 
@@ -798,6 +840,8 @@ class VernierApp {
       tab.setAttribute('aria-selected', String(active));
       tab.setAttribute('tabindex', active ? '0' : '-1');
     });
+    const codePanel = document.getElementById('export-code-panel');
+    if (codePanel) codePanel.setAttribute('aria-labelledby', `exp-tab-${fmt}`);
     const labelObj = EXPORT_FORMATS.find((f) => f.id === fmt);
     document.getElementById('copy-primary-label').textContent = `Copy ${labelObj?.label || 'Code'}`;
     this.renderReadoutsAndCode();
@@ -832,6 +876,8 @@ class VernierApp {
     this.activeName = MOTION_PRESETS[0].name;
     this.activePresetId = MOTION_PRESETS[0].id;
     this.syncControlsFromParams();
+    this.renderPresets();
+    this.renderReadoutsAndCode();
     this.fireFromOrigin();
     this.showToast('Reset to Detent Snap');
   }
@@ -944,10 +990,12 @@ class VernierApp {
     const frag = document.createDocumentFragment();
 
     for (const preset of MOTION_PRESETS) {
+      const li = document.createElement('li');
       const btn = document.createElement('button');
+      const isActive = this.activePresetId === preset.id;
       btn.type = 'button';
-      btn.className = `preset-item${this.activePresetId === preset.id ? ' active' : ''}`;
-      btn.setAttribute('role', 'listitem');
+      btn.className = `preset-item${isActive ? ' active' : ''}`;
+      if (isActive) btn.setAttribute('aria-current', 'true');
       btn.dataset.presetId = preset.id;
 
       const left = document.createElement('div');
@@ -974,12 +1022,11 @@ class VernierApp {
         u: i / 22,
         y: s.position,
       }));
-      const sparkColor =
-        this.activePresetId === preset.id
-          ? 'var(--text)'
-          : this.comparePresetId === preset.id
-            ? 'var(--accent)'
-            : 'var(--text-muted)';
+      const sparkColor = isActive
+        ? 'var(--text)'
+        : this.comparePresetId === preset.id && this.compareEnabled
+          ? 'var(--accent)'
+          : 'var(--text-muted)';
       const spark = createSparklineSVG(pts, sparkColor);
 
       btn.append(left, spark);
@@ -990,6 +1037,7 @@ class VernierApp {
           this.compareName = preset.name;
           this.comparePresetId = preset.id;
           this.compareEnabled = true;
+          this.syncControlsFromParams();
           this.renderPresets();
           this.renderReadoutsAndCode();
           this.fireFromOrigin();
@@ -1006,7 +1054,8 @@ class VernierApp {
         }
       });
 
-      frag.appendChild(btn);
+      li.appendChild(btn);
+      frag.appendChild(li);
     }
 
     container.replaceChildren(frag);
@@ -1024,8 +1073,8 @@ class VernierApp {
     set('slider-velocity', p.initialVelocity.toFixed(1));
     set('slider-mass', p.mass.toFixed(2));
 
-    set('slider-stiffness', Math.round(p.stiffness));
-    set('slider-damping', p.damping.toFixed(1));
+    set('slider-stiffness', Math.round(Math.min(1600, p.stiffness)));
+    set('slider-damping', Math.min(140, p.damping).toFixed(1));
     set('slider-phys-mass', p.mass.toFixed(2));
     set('slider-phys-velocity', p.initialVelocity.toFixed(1));
 
@@ -1143,7 +1192,15 @@ class VernierApp {
     this.toastUndoFn = undo;
     this.toastUndoBtn.hidden = !undo;
     this.toastBar.hidden = false;
-    this.toastTimer = setTimeout(() => this._hideToast(), undo ? 5000 : 2400);
+    this.toastTimeoutMs = undo ? 5000 : 2400;
+    if (!this.toastHovered) {
+      this._scheduleToastDismiss(this.toastTimeoutMs);
+    }
+  }
+
+  _scheduleToastDismiss(ms) {
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this._hideToast(), ms);
   }
 
   _hideToast() {
