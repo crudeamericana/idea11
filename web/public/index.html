@@ -148,7 +148,7 @@
                   <span id="speed-label">1×</span>
                   <kbd>S</kbd>
                 </button>
-                <span class="track-hint muted" id="track-hint">Drag to fling · Space to interrupt</span>
+                <span class="track-hint muted" id="track-hint">Click or drag preview · Space to interrupt</span>
               </div>
               <div class="track-actions">
                 <span class="target-readout" id="target-readout">Target 1.00</span>
@@ -158,8 +158,23 @@
                 </button>
               </div>
             </div>
-            <div class="canvas-wrap track-canvas-wrap">
-              <canvas id="track-canvas" role="img" aria-label="Interactive spring preview track. Click to trigger or drag specimen horizontally to fling."></canvas>
+            <div class="specimen-bar">
+              <span class="specimen-bar-label">Preview</span>
+              <div class="idiom-tabs" role="group" aria-label="Simulated UI preview">
+                <button type="button" class="idiom-btn active" data-idiom="card" aria-pressed="true">Card</button>
+                <button type="button" class="idiom-btn" data-idiom="switch" aria-pressed="false">Switch</button>
+                <button type="button" class="idiom-btn" data-idiom="sheet" aria-pressed="false">Sheet</button>
+                <button type="button" class="idiom-btn" data-idiom="drawer" aria-pressed="false">Drawer</button>
+                <button type="button" class="idiom-btn" data-idiom="island" aria-pressed="false">Island</button>
+                <button type="button" class="idiom-btn" data-idiom="popover" aria-pressed="false">Popover</button>
+                <button type="button" class="idiom-btn" data-idiom="pill" aria-pressed="false">Pill</button>
+                <button type="button" class="idiom-btn" data-idiom="pendulum" aria-pressed="false">Pendulum</button>
+              </div>
+              <kbd class="specimen-bar-kbd" title="Cycle preview (I)">I</kbd>
+            </div>
+            <div id="ui-stage" class="ui-stage-viewport" role="region" aria-label="Live simulated UI preview. Click to trigger or drag to fling."></div>
+            <div class="canvas-wrap track-canvas-wrap" id="track-canvas-wrap">
+              <canvas id="track-canvas" role="img" aria-label="Calibrated Vernier scale showing live A and B spring positions relative to 1.00 target."></canvas>
             </div>
           </div>
 
@@ -474,20 +489,6 @@
             <div><dt>ζ</dt><dd class="mono" id="si-zeta">0.720</dd></div>
             <div><dt>ω₀</dt><dd class="mono" id="si-omega">14.96</dd></div>
           </dl>
-        </div>
-
-        <div class="inspector-section">
-          <div class="rail-header">
-            <span class="rail-title">Specimen</span>
-            <span class="rail-meta"><kbd>I</kbd></span>
-          </div>
-          <div class="idiom-row" role="group" aria-label="Specimen idiom">
-            <button type="button" class="idiom-btn active" data-idiom="card" aria-pressed="true">Card</button>
-            <button type="button" class="idiom-btn" data-idiom="sheet" aria-pressed="false">Sheet</button>
-            <button type="button" class="idiom-btn" data-idiom="drawer" aria-pressed="false">Drawer</button>
-            <button type="button" class="idiom-btn" data-idiom="pill" aria-pressed="false">Pill</button>
-            <button type="button" class="idiom-btn" data-idiom="pendulum" aria-pressed="false">Pendulum</button>
-          </div>
         </div>
 
         <div class="inspector-section export-section">

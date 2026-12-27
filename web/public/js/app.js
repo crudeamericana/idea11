@@ -15,9 +15,21 @@ import { LibraryStore } from './core/library.js';
 import { encodeCurveToQuery, decodeCurveFromQuery, VALID_IDIOMS } from './core/url-state.js';
 import { createSparklineSVG } from './ui/theme.js';
 import { TrackView } from './ui/track.js';
+import { UIStageView } from './ui/ui-stage.js';
 import { ScopesView } from './ui/scopes.js';
 import { ReverseEngineerView } from './ui/reverse-view.js';
 import { LibraryView } from './ui/library-view.js';
+
+function inferIdiomFromName(name) {
+  const s = String(name || '').toLowerCase();
+  if (s.includes('sheet')) return 'sheet';
+  if (s.includes('island')) return 'island';
+  if (s.includes('drawer')) return 'drawer';
+  if (s.includes('switch') || s.includes('toggle')) return 'switch';
+  if (s.includes('popover') || s.includes('tooltip')) return 'popover';
+  if (s.includes('pill') || s.includes('segment')) return 'pill';
+  return null;
+}
 
 const SPEEDS = [1.0, 0.25, 0.1];
 const MAX_UNDO = 60;
@@ -120,7 +132,9 @@ class VernierApp {
     });
     this.toastBar.addEventListener('pointerleave', () => {
       this.toastHovered = false;
-      this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+      if (!this.toastBar.hidden) {
+        this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+      }
     });
     this.toastBar.addEventListener('focusin', () => {
       this.toastHovered = true;
@@ -128,7 +142,9 @@ class VernierApp {
     });
     this.toastBar.addEventListener('focusout', () => {
       this.toastHovered = false;
-      this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+      if (!this.toastBar.hidden) {
+        this._scheduleToastDismiss(this.toastUndoFn ? 3500 : 1800);
+      }
     });
 
     this.toastUndoBtn.addEventListener('click', () => {
@@ -140,7 +156,7 @@ class VernierApp {
       }
     });
 
-    this.trackView = new TrackView(document.getElementById('track-canvas'), {
+    const stageCallbacks = {
       onTrigger: () => this.fireToggle(),
       onDragStart: (x) => {
         this.audio.unlock();
@@ -157,7 +173,12 @@ class VernierApp {
         this._ensureLoop();
         this._syncLiveStatus();
       },
-    });
+    };
+
+    this.uiStageEl = document.getElementById('ui-stage');
+    this.trackWrapEl = document.getElementById('track-canvas-wrap');
+    this.uiStageView = new UIStageView(this.uiStageEl, stageCallbacks);
+    this.trackView = new TrackView(document.getElementById('track-canvas'), stageCallbacks);
 
     this.scopesView = new ScopesView(
       document.getElementById('displacement-canvas'),
@@ -178,6 +199,8 @@ class VernierApp {
         this.simulation.setParamsA(result.fittedParams);
         this.activeName = result.clipName;
         this.activePresetId = null;
+        const inferred = inferIdiomFromName(result.clipName);
+        if (inferred) this.idiom = inferred;
         this.switchMode('bench');
         this.syncControlsFromParams();
         this.renderPresets();
@@ -393,11 +416,17 @@ class VernierApp {
           params: { ...this.simulation.paramsA },
           name: this.activeName,
           presetId: this.activePresetId,
+          idiom: this.idiom,
         };
       }
     };
+    const rangeKeys = new Set([
+      'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown',
+    ]);
     el.addEventListener('pointerdown', captureUndo);
-    el.addEventListener('keydown', captureUndo);
+    el.addEventListener('keydown', (e) => {
+      if (rangeKeys.has(e.key)) captureUndo();
+    });
     el.addEventListener('input', () => {
       captureUndo();
       this.activePresetId = null;
@@ -410,6 +439,9 @@ class VernierApp {
       }
       this.renderPresets();
       this.fireFromOrigin();
+    });
+    el.addEventListener('blur', () => {
+      this.lastUndoSnapshot = null;
     });
   }
 
@@ -887,6 +919,7 @@ class VernierApp {
       params: { ...this.simulation.paramsA },
       name: this.activeName,
       presetId: this.activePresetId,
+      idiom: this.idiom,
     });
   }
 
@@ -902,11 +935,13 @@ class VernierApp {
       params: { ...this.simulation.paramsA },
       name: this.activeName,
       presetId: this.activePresetId,
+      idiom: this.idiom,
     });
     const prev = this.undoStack.pop();
     this.simulation.setParamsA(prev.params);
     this.activeName = prev.name;
     this.activePresetId = prev.presetId;
+    if (prev.idiom && VALID_IDIOMS.includes(prev.idiom)) this.idiom = prev.idiom;
     this.syncControlsFromParams();
     this.renderAll();
     this.showToast('Undid change');
@@ -918,11 +953,13 @@ class VernierApp {
       params: { ...this.simulation.paramsA },
       name: this.activeName,
       presetId: this.activePresetId,
+      idiom: this.idiom,
     });
     const next = this.redoStack.pop();
     this.simulation.setParamsA(next.params);
     this.activeName = next.name;
     this.activePresetId = next.presetId;
+    if (next.idiom && VALID_IDIOMS.includes(next.idiom)) this.idiom = next.idiom;
     this.syncControlsFromParams();
     this.renderAll();
     this.showToast('Redid change');
@@ -1047,6 +1084,7 @@ class VernierApp {
           this.simulation.setParamsA(preset.params);
           this.activeName = preset.name;
           this.activePresetId = preset.id;
+          if (preset.defaultIdiom) this.idiom = preset.defaultIdiom;
           this.syncControlsFromParams();
           this.renderPresets();
           this.renderReadoutsAndCode();
@@ -1134,10 +1172,34 @@ class VernierApp {
 
   renderCanvases() {
     if (this.mode !== 'bench') return;
+    const isPendulum = this.idiom === 'pendulum';
     document.getElementById('target-readout').textContent =
-      this.idiom === 'pendulum'
+      isPendulum
         ? `Target ${this.simulation.springA.target > 0.5 ? '+35°' : '−35°'}`
         : `Target ${this.simulation.springA.target.toFixed(2)}`;
+
+    if (this.uiStageEl) this.uiStageEl.hidden = isPendulum;
+    if (this.trackWrapEl) this.trackWrapEl.classList.toggle('is-pendulum', isPendulum);
+
+    const trackCanvas = document.getElementById('track-canvas');
+    if (trackCanvas) {
+      const nextLabel = isPendulum
+        ? 'Interactive pendulum swinging between −35° and +35°. Click to trigger or drag to fling.'
+        : 'Calibrated Vernier scale showing live A and B spring positions relative to 1.00 target.';
+      if (trackCanvas.getAttribute('aria-label') !== nextLabel) {
+        trackCanvas.setAttribute('aria-label', nextLabel);
+      }
+    }
+
+    if (!isPendulum) {
+      this.uiStageView.render({
+        simulation: this.simulation,
+        nameA: this.activeName,
+        nameB: this.compareName,
+        compareEnabled: this.compareEnabled,
+        idiom: this.idiom,
+      });
+    }
 
     this.trackView.render({
       simulation: this.simulation,

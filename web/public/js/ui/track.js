@@ -1,8 +1,7 @@
-import { getCanvasPalette, resizeHiDPICanvas, drawRoundedRect, truncateLabel } from './theme.js';
+import { getCanvasPalette, resizeHiDPICanvas, truncateLabel } from './theme.js';
 
 const PENDULUM_ANGLE_RAD = (35.0 * Math.PI) / 180.0;
 const MONO_FONT = 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace';
-const SANS_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif';
 
 export class TrackView {
   constructor(canvas, { onTrigger, onDragStart, onDragMove, onDragEnd }) {
@@ -100,188 +99,108 @@ export class TrackView {
 
     const { originX, spanForOne } = this._getScale(width);
     const xAt = (val) => originX + val * spanForOne;
-    const rulerY = height - 24;
-    const laneAY = compareEnabled ? height * 0.34 : height * 0.44;
-    const laneBY = height * 0.66;
+    const axisY = Math.round(height * 0.44) + 0.5;
 
-    // Sparse ticks on compact containers to avoid label collision
+    // Calibrated Vernier tick scale
     const ticks = spanForOne < 260 ? [0, 0.5, 1.0] : [0, 0.25, 0.5, 0.75, 1.0, 1.2];
+
+    ctx.strokeStyle = pal.gridStrong;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(14, axisY);
+    ctx.lineTo(width - 14, axisY);
+    ctx.stroke();
+
+    // Subtle traveled range bar between 0 and springA.x
+    const x0 = xAt(0);
+    const xA = Math.max(10, Math.min(width - 10, xAt(simulation.springA.x)));
+    ctx.strokeStyle = pal.curveA;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, axisY);
+    ctx.lineTo(xA, axisY);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
 
     ctx.lineWidth = 1;
     for (const t of ticks) {
       const tx = Math.round(xAt(t)) + 0.5;
-      if (tx < 12 || tx > width - 12) continue;
+      if (tx < 14 || tx > width - 14) continue;
       ctx.beginPath();
       if (t === 1.0) {
         ctx.strokeStyle = pal.curveB;
-        ctx.setLineDash([4, 4]);
+        ctx.setLineDash([2, 2]);
+        ctx.moveTo(tx, 3);
+        ctx.lineTo(tx, axisY + 6);
       } else {
-        ctx.strokeStyle = pal.grid;
+        ctx.strokeStyle = pal.gridStrong;
         ctx.setLineDash([]);
+        ctx.moveTo(tx, axisY - 4);
+        ctx.lineTo(tx, axisY + 5);
       }
-      ctx.moveTo(tx, 10);
-      ctx.lineTo(tx, rulerY);
       ctx.stroke();
 
       ctx.setLineDash([]);
       ctx.fillStyle = t === 1.0 ? pal.curveB : pal.textMuted;
-      ctx.font = `${t === 1.0 ? '600' : '500'} 10px ${MONO_FONT}`;
+      ctx.font = `${t === 1.0 ? '600' : '500'} 9.5px ${MONO_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       const label = t === 1.0 && spanForOne >= 220 ? '1.00 target' : t.toFixed(2);
-      ctx.fillText(label, tx, rulerY + 6);
+      ctx.fillText(label, tx, axisY + 6);
     }
 
-    // Horizontal guide rails
-    ctx.setLineDash([]);
-    ctx.strokeStyle = pal.gridStrong;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(16, Math.round(rulerY) + 0.5);
-    ctx.lineTo(width - 16, Math.round(rulerY) + 0.5);
-    ctx.stroke();
-
-    // Travel rails
-    ctx.strokeStyle = pal.grid;
-    ctx.beginPath();
-    ctx.moveTo(xAt(0), laneAY);
-    ctx.lineTo(xAt(1.0), laneAY);
-    ctx.stroke();
-
-    if (compareEnabled) {
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = pal.curveB;
-      ctx.globalAlpha = 0.25;
+    // Caliper diamond needle helper
+    const drawMarker = (val, isPrimary) => {
+      const mx = Math.max(10, Math.min(width - 10, xAt(val)));
+      const r = isPrimary ? 5.2 : 4.2;
+      const color = isPrimary ? pal.curveA : pal.curveB;
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(xAt(0), laneBY);
-      ctx.lineTo(xAt(1.0), laneBY);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.setLineDash([]);
-    }
-
-    // Render B (Ghost) behind A
-    if (compareEnabled) {
-      this._drawSpecimen(ctx, {
-        cx: xAt(simulation.springB.x),
-        cy: laneBY,
-        x: simulation.springB.x,
-        v: simulation.springB.v,
-        name: `B · ${truncateLabel(nameB, 14)}`,
-        idiom,
-        isPrimary: false,
-        pal,
-        maxW: width,
-      });
-    }
-
-    // Render A (Primary)
-    this._drawSpecimen(ctx, {
-      cx: xAt(simulation.springA.x),
-      cy: laneAY,
-      x: simulation.springA.x,
-      v: simulation.springA.v,
-      name: `A · ${truncateLabel(nameA, 14)}`,
-      idiom,
-      isPrimary: true,
-      pal,
-      maxW: width,
-    });
-  }
-
-  _drawSpecimen(ctx, { cx, cy, x, v, name, idiom, isPrimary, pal, maxW }) {
-    const compact = maxW < 440;
-    const rawName = name.replace(/^[AB] · /, '');
-    const prefix = name.startsWith('B ') ? 'B · ' : 'A · ';
-    const dispName = compact ? `${prefix}${truncateLabel(rawName, 16)}` : name;
-    let w = compact ? 150 : 176;
-    let h = 42;
-    let r = 8;
-
-    if (idiom === 'sheet') {
-      w = compact ? 154 : 182;
-      h = 46;
-      r = 11;
-    } else if (idiom === 'drawer') {
-      w = compact ? 142 : 162;
-      h = 48;
-      r = 6;
-    } else if (idiom === 'pill') {
-      const stretch = Math.min(28, Math.abs(v) * 2.8);
-      w = (compact ? 132 : 152) + stretch;
-      h = Math.max(30, 36 - stretch * 0.14);
-      r = h / 2;
-    }
-
-    const halfW = w / 2;
-    const drawX = Math.max(10, Math.min(maxW - w - 10, cx - halfW));
-    const drawY = cy - h / 2;
-
-    // Position marker pin centered strictly on true physics coordinate cx
-    ctx.strokeStyle = isPrimary ? pal.curveA : pal.curveB;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx, drawY - 5);
-    ctx.lineTo(cx, drawY);
-    ctx.stroke();
-
-    // Opaque flat specimen body
-    drawRoundedRect(ctx, drawX, drawY, w, h, r);
-    ctx.fillStyle = isPrimary ? pal.specimenABg : pal.specimenBBg;
-    ctx.fill();
-    ctx.lineWidth = isPrimary ? 1 : 1.25;
-    ctx.strokeStyle = isPrimary ? pal.specimenABg : pal.specimenBBorder;
-    ctx.stroke();
-
-    // Subtle sheet grabber / drawer edge bar
-    if (idiom === 'sheet') {
-      drawRoundedRect(ctx, drawX + w / 2 - 14, drawY + 4, 28, 3, 1.5);
-      ctx.fillStyle = isPrimary ? pal.specimenAFg : pal.curveB;
-      ctx.globalAlpha = 0.28;
+      ctx.moveTo(mx, axisY - r);
+      ctx.lineTo(mx + r, axisY);
+      ctx.lineTo(mx, axisY + r);
+      ctx.lineTo(mx - r, axisY);
+      ctx.closePath();
+      ctx.fillStyle = isPrimary ? color : pal.bg;
       ctx.fill();
-      ctx.globalAlpha = 1;
-    } else if (idiom === 'drawer') {
-      ctx.fillStyle = isPrimary ? pal.specimenAFg : pal.curveB;
-      ctx.globalAlpha = 0.25;
-      ctx.fillRect(drawX + w - 5, drawY + 8, 2.5, h - 16);
-      ctx.globalAlpha = 1;
+      ctx.lineWidth = isPrimary ? 1.5 : 1.75;
+      ctx.strokeStyle = isPrimary ? pal.bg : color;
+      ctx.stroke();
+
+      // Tiny vertical hairline pin upward toward the simulated UI stage
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isPrimary ? 1.5 : 1.25;
+      ctx.beginPath();
+      ctx.moveTo(mx, 2);
+      ctx.lineTo(mx, axisY - r);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (compareEnabled) {
+      drawMarker(simulation.springB.x, false);
     }
+    drawMarker(simulation.springA.x, true);
 
-    // Single-line crisp label & tabular live readout
-    const padX = idiom === 'pill' ? 14 : 10;
-    const fg = isPrimary ? pal.specimenAFg : pal.specimenBText;
-    ctx.fillStyle = fg;
-    ctx.globalAlpha = isPrimary ? 0.72 : 0.9;
-    ctx.font = `600 10px ${SANS_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(dispName, drawX + padX, drawY + (idiom === 'sheet' ? 10 : 7));
-
-    if (!compact) {
-      ctx.globalAlpha = isPrimary ? 0.65 : 0.8;
+    // Subtle left/right endpoint legend on wide screens
+    if (width >= 560) {
       ctx.font = `500 9.5px ${MONO_FONT}`;
+      ctx.textBaseline = 'top';
       ctx.textAlign = 'right';
-      ctx.fillText(idiom, drawX + w - padX, drawY + (idiom === 'sheet' ? 10 : 7));
+      ctx.fillStyle = pal.textMuted;
+      ctx.fillText(
+        compareEnabled ? `A ${simulation.springA.x.toFixed(2)} · B ${simulation.springB.x.toFixed(2)}` : `A ${simulation.springA.x.toFixed(2)}`,
+        width - 14,
+        4
+      );
     }
-
-    ctx.globalAlpha = 1;
-    ctx.font = `600 11px ${MONO_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(`x ${x.toFixed(3)}`, drawX + padX, drawY + h - (idiom === 'pill' ? 5 : 7));
-
-    ctx.globalAlpha = isPrimary ? 0.78 : 0.9;
-    ctx.font = `500 10.5px ${MONO_FONT}`;
-    ctx.textAlign = 'right';
-    const vSign = v >= 0 ? '+' : '';
-    ctx.fillText(`v ${vSign}${v.toFixed(2)}`, drawX + w - padX, drawY + h - (idiom === 'pill' ? 5 : 7));
-    ctx.globalAlpha = 1;
   }
 
   _renderPendulum(ctx, width, height, pal, { simulation, nameA, nameB, compareEnabled }) {
     const pivotX = width / 2;
-    const pivotY = 20;
-    const armLen = Math.min(height - 54, 118);
+    const pivotY = 22;
+    const armLen = Math.min(height - 58, 168);
 
     // Angular reference arc (-35° to +35°)
     const arcR = armLen + 14;

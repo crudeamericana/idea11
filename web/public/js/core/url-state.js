@@ -1,6 +1,6 @@
 import { clampParams } from './spring.js';
 
-export const VALID_IDIOMS = Object.freeze(['card', 'sheet', 'drawer', 'pill', 'pendulum']);
+export const VALID_IDIOMS = Object.freeze(['card', 'switch', 'sheet', 'drawer', 'island', 'popover', 'pill', 'pendulum']);
 
 export function encodeCurveToQuery({
   params,

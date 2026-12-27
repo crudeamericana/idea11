@@ -194,7 +194,9 @@ export class LibraryView {
       const btnShare = makeBtn('Share', 'text-btn', () => this.onShare(curve));
       const btnDup = makeBtn('Dup', 'text-btn', () => this.onDuplicate(curve));
       btnB.title = 'Compare as Ghost B';
+      btnB.setAttribute('aria-label', 'Compare as Ghost B');
       btnDup.title = 'Duplicate curve';
+      btnDup.setAttribute('aria-label', 'Duplicate curve');
       actions.append(btnA, btnB, btnShare, btnDup);
 
       if (curve.sourceType !== 'builtIn') {

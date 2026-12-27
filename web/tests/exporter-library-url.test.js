@@ -4,7 +4,8 @@ import { DEFAULT_SPRING_A } from '../public/js/core/spring.js';
 import { EXPORT_FORMATS, exportCode } from '../public/js/core/exporter.js';
 import { tokenizeCode } from '../public/js/core/highlighter.js';
 import { LibraryStore } from '../public/js/core/library.js';
-import { encodeCurveToQuery, decodeCurveFromQuery } from '../public/js/core/url-state.js';
+import { encodeCurveToQuery, decodeCurveFromQuery, VALID_IDIOMS } from '../public/js/core/url-state.js';
+import { MOTION_PRESETS } from '../public/js/core/presets.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -52,21 +53,30 @@ test('exporter neutralizes comment-injection sequences in names', () => {
   assert.ok(firstClose > cssOut.indexOf('max error'), 'Name broke out of CSS block comment');
 });
 
-test('URL state round-trips valid params and sanitizes malicious/NaN/empty inputs', () => {
-  const q = encodeCurveToQuery({
-    params: { duration: 0.56, bounce: 0.34, mass: 1.5, initialVelocity: 2.5 },
-    idiom: 'pendulum',
-    abEnabled: true,
-    name: 'Hero <script> Pop',
-  });
-  const parsed = decodeCurveFromQuery(q);
-  assert.equal(parsed.params.duration, 0.56);
-  assert.equal(parsed.params.bounce, 0.34);
-  assert.equal(parsed.params.mass, 1.5);
-  assert.equal(parsed.params.initialVelocity, 2.5);
-  assert.equal(parsed.idiom, 'pendulum');
-  assert.equal(parsed.abEnabled, true);
-  assert.equal(parsed.name.includes('<'), false);
+test('URL state round-trips all 8 idioms and sanitizes malicious/NaN/empty inputs', () => {
+  for (const idiom of VALID_IDIOMS) {
+    const q = encodeCurveToQuery({
+      params: { duration: 0.56, bounce: 0.34, mass: 1.5, initialVelocity: 2.5 },
+      idiom,
+      abEnabled: true,
+      name: 'Hero <script> Pop',
+    });
+    const parsed = decodeCurveFromQuery(q);
+    assert.equal(parsed.params.duration, 0.56);
+    assert.equal(parsed.params.bounce, 0.34);
+    assert.equal(parsed.params.mass, 1.5);
+    assert.equal(parsed.params.initialVelocity, 2.5);
+    assert.equal(parsed.idiom, idiom === 'card' ? null : idiom);
+    assert.equal(parsed.abEnabled, true);
+    assert.equal(parsed.name.includes('<'), false);
+  }
+
+  for (const preset of MOTION_PRESETS) {
+    assert.ok(
+      preset.defaultIdiom === null || VALID_IDIOMS.includes(preset.defaultIdiom),
+      `Invalid defaultIdiom on preset ${preset.name}: ${preset.defaultIdiom}`
+    );
+  }
 
   const hostile = decodeCurveFromQuery('?d=NaN&b=999&m=-5&v=&idiom=__proto__&ab=0&name=x%0Aalert(1)*/y');
   assert.equal(hostile.params.duration, 0.42);
