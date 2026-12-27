@@ -1,0 +1,13 @@
+{
+  "name": "vernier-web",
+  "version": "1.0.0",
+  "description": "Vernier — tactile spring-physics and motion reverse-engineering web instrument",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

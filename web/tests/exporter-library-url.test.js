@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_SPRING_A } from '../public/js/core/spring.js';
+import { EXPORT_FORMATS, exportCode } from '../public/js/core/exporter.js';
+import { tokenizeCode } from '../public/js/core/highlighter.js';
+import { LibraryStore } from '../public/js/core/library.js';
+import { encodeCurveToQuery, decodeCurveFromQuery } from '../public/js/core/url-state.js';
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test('all 5 export formats are strictly branded Vernier with zero Escapement leakage', () => {
+  for (const fmt of EXPORT_FORMATS) {
+    const out = exportCode(fmt.id, 'Detent Snap', DEFAULT_SPRING_A);
+    assert.ok(out.length > 40, `Empty output for ${fmt.id}`);
+    assert.equal(/escapement/i.test(out), false, `Found old brand in ${fmt.id}: ${out}`);
+    if (fmt.id !== 'aiSpec') {
+      assert.ok(out.includes('Vernier'), `Missing Vernier brand in ${fmt.id}`);
+    }
+  }
+  const appKit = exportCode('appKit', 'Test', DEFAULT_SPRING_A);
+  assert.ok(appKit.includes('vernier.move'));
+});
+
+test('highlighter preserves raw text verbatim without losing characters or executing HTML', () => {
+  const malicious = '// Vernier · <img src=x onerror=alert(1)>\nlet spring = Spring(duration: 0.42, bounce: 0.28)';
+  const lines = tokenizeCode(malicious, 'swiftUI');
+  const reconstructed = lines.map((tokens) => tokens.map((t) => t.text).join('')).join('\n');
+  assert.equal(reconstructed, malicious);
+  assert.ok(lines[0].some((t) => t.type === 'comment'));
+  assert.ok(lines[1].some((t) => t.type === 'keyword' && t.text === 'let'));
+  assert.ok(lines[1].some((t) => t.type === 'type' && t.text === 'Spring'));
+});
+
+test('URL state round-trips valid params and sanitizes malicious/NaN inputs', () => {
+  const q = encodeCurveToQuery({
+    params: { duration: 0.56, bounce: 0.34, mass: 1.5, initialVelocity: 2.5 },
+    idiom: 'pendulum',
+    abEnabled: true,
+    name: 'Hero <script> Pop',
+  });
+  const parsed = decodeCurveFromQuery(q);
+  assert.equal(parsed.params.duration, 0.56);
+  assert.equal(parsed.params.bounce, 0.34);
+  assert.equal(parsed.params.mass, 1.5);
+  assert.equal(parsed.params.initialVelocity, 2.5);
+  assert.equal(parsed.idiom, 'pendulum');
+  assert.equal(parsed.abEnabled, true);
+  assert.equal(parsed.name.includes('<'), false);
+
+  const hostile = decodeCurveFromQuery('?d=NaN&b=999&m=-5&idiom=__proto__&ab=0');
+  assert.equal(hostile.params.duration, 0.42);
+  assert.equal(hostile.params.bounce, 0.85);
+  assert.equal(hostile.params.mass, 0.2);
+  assert.equal(hostile.idiom, null);
+  assert.equal(hostile.abEnabled, false);
+});
+
+test('LibraryStore handles 500-curve stress test, duplicate ID import, delete/restore, and corrupt recovery', () => {
+  const mem = createMemoryStorage();
+  const store = new LibraryStore(mem);
+
+  const batch = Array.from({ length: 500 }, (_, i) => ({
+    id: `stress-${i}`,
+    name: `Curve ${i}`,
+    params: { duration: 0.2 + (i % 10) * 0.08, bounce: (i % 5) * 0.1 },
+    notes: `Note ${i}`,
+    sourceType: i % 3 === 0 ? 'extractedVideo' : 'custom',
+  }));
+  const added = store.importJSON(JSON.stringify(batch));
+  assert.equal(added, 500);
+  assert.equal(store.savedCurves.length, 500);
+
+  // Re-importing same IDs re-keys cleanly
+  const dupAdded = store.importJSON(JSON.stringify([batch[0]]));
+  assert.equal(dupAdded, 1);
+  assert.equal(store.savedCurves.length, 501);
+  const idSet = new Set(store.savedCurves.map((c) => c.id));
+  assert.equal(idSet.size, 501);
+
+  // Delete + restore round-trip
+  const target = store.savedCurves[0];
+  const removed = store.delete(target.id);
+  assert.equal(store.savedCurves.length, 500);
+  store.restore(removed);
+  assert.equal(store.savedCurves.length, 501);
+
+  // Corrupt JSON recovery
+  mem.setItem('vernier.library.v1', '{not valid json!!!');
+  const recovered = new LibraryStore(mem);
+  assert.equal(recovered.recoveredFromCorrupt, true);
+  assert.equal(recovered.savedCurves.length, 0);
+});

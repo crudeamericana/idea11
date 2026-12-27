@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem('vernier.color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+    } catch (e) {}
+  </script>
+  <title>Vernier — Spring Physics &amp; Motion Instrument</title>
+  <meta name="description" content="Tune, interrupt, compare, and reverse-engineer spring animations directly from video into SwiftUI, AppKit, CSS linear(), Framer, or AI Motion Spec code.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to workspace</a>
+
+  <div class="app-shell">
+    <!-- Top Chrome -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" id="btn-toggle-sidebar" class="icon-btn" aria-label="Toggle presets sidebar" aria-expanded="true" aria-controls="presets-sidebar" title="Toggle presets (Ctrl+⌘+S)">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/>
+            <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.35"/>
+          </svg>
+        </button>
+        <div class="brand">
+          <svg class="brand-mark" aria-hidden="true" width="18" height="18" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="currentColor" fill-opacity="0.08"/>
+            <line x1="7" y1="22" x2="25" y2="22" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.35"/>
+            <line x1="7" y1="16" x2="7" y2="22" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="16" y1="16" x2="16" y2="22" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="25" y1="16" x2="25" y2="22" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="18.25" y1="8.5" x2="18.25" y2="23.5" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="18.25" cy="8.5" r="2.2" fill="var(--accent)"/>
+          </svg>
+          <h1 class="brand-title">Vernier</h1>
+        </div>
+        <span id="sim-status" class="status-text" aria-live="off">Ready</span>
+      </div>
+
+      <nav class="mode-nav" aria-label="Workspace modes">
+        <div class="segmented" role="tablist" aria-label="Modes">
+          <button type="button" role="tab" id="tab-bench" class="seg-btn" aria-selected="true" aria-controls="panel-bench" data-mode="bench">Bench</button>
+          <button type="button" role="tab" id="tab-reverse" class="seg-btn" aria-selected="false" aria-controls="panel-reverse" tabindex="-1" data-mode="reverse">Reverse</button>
+          <button type="button" role="tab" id="tab-library" class="seg-btn" aria-selected="false" aria-controls="panel-library" tabindex="-1" data-mode="library">Library</button>
+        </div>
+      </nav>
+
+      <div class="topbar-right">
+        <button type="button" id="btn-share" class="icon-btn" aria-label="Copy shareable link" title="Copy shareable link">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <path d="M6.8 9.2L9.2 6.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M8.9 5.1L10 4a2.4 2.4 0 1 1 3.4 3.4l-1.1 1.1M7.1 10.9L6 12a2.4 2.4 0 1 1-3.4-3.4l1.1-1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-theme" class="icon-btn" aria-label="Switch color theme" title="Toggle light/dark theme">
+          <svg class="icon-moon" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <path d="M13.2 10.2A5.6 5.6 0 0 1 5.8 2.8a5.6 5.6 0 1 0 7.4 7.4Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-sun" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.35"/>
+            <path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-shortcuts" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.35"/>
+            <path d="M6.4 6.2a1.7 1.7 0 0 1 3.2.6c0 1-1.6 1.2-1.6 2.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+            <circle cx="8" cy="11.4" r="0.7" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-mac-download" class="tool-btn mac-btn" command="show-modal" commandfor="dialog-mac">
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none">
+            <path d="M8 2.2v8.1M4.8 7.4L8 10.6l3.2-3.2M2.8 13h10.4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>macOS App</span>
+        </button>
+
+        <button type="button" id="btn-copy-primary" class="primary-btn">
+          <span id="copy-primary-label">Copy SwiftUI</span>
+          <kbd class="kbd-inv">⌘⇧C</kbd>
+        </button>
+
+        <button type="button" id="btn-toggle-inspector" class="icon-btn" aria-label="Toggle inspector panel" aria-expanded="true" aria-controls="inspector-panel" title="Toggle inspector (⌥⌘I)">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/>
+            <line x1="10" y1="2.5" x2="10" y2="13.5" stroke="currentColor" stroke-width="1.35"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Workspace -->
+    <div class="workspace-grid" id="workspace-grid">
+      <!-- Left Presets Rail -->
+      <aside class="sidebar" id="presets-sidebar" aria-label="Presets">
+        <div class="rail-header">
+          <span class="rail-title">Presets</span>
+          <span class="rail-count" id="preset-count">12</span>
+        </div>
+        <div class="preset-list" id="preset-list" role="list"></div>
+        <div class="sidebar-footer">
+          <button type="button" id="btn-sidebar-drop" class="drop-hint-btn">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="3" width="12" height="10" rx="1.8" stroke="currentColor" stroke-width="1.3"/>
+              <path d="M6.5 6.1L10.3 8 6.5 9.9V6.1Z" fill="currentColor"/>
+            </svg>
+            <div class="drop-hint-copy">
+              <strong>Extract from video</strong>
+              <span>Drop a clip or open Reverse</span>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Center Stage -->
+      <main id="main-content" class="main-stage" tabindex="-1">
+        <!-- BENCH VIEW -->
+        <section id="panel-bench" class="mode-panel" role="tabpanel" aria-labelledby="tab-bench">
+          <div class="stage-header">
+            <div class="stage-title-group">
+              <h2 class="curve-heading" id="active-curve-name">Detent Snap</h2>
+              <span id="compare-subtitle" class="compare-tag">vs Apple Smooth</span>
+            </div>
+            <div class="stage-formula" id="stage-formula">
+              <span>ζ <strong id="hdr-zeta">0.720</strong> <span id="hdr-regime" class="muted">(underdamped)</span></span>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span>ω₀ <strong id="hdr-omega">14.96</strong> rad/s</span>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span>Overshoot <strong id="hdr-overshoot">+3.84%</strong></span>
+            </div>
+          </div>
+
+          <!-- Kinetic Preview Track -->
+          <div class="panel-card track-card" id="track-card">
+            <div class="card-bar track-card-bar">
+              <div class="track-toolbar-left">
+                <button type="button" id="btn-toggle-ab" class="tool-btn-sm" aria-pressed="true" title="Compare A vs Ghost B (B)">
+                  <span>Compare</span>
+                  <kbd>B</kbd>
+                </button>
+                <button type="button" id="btn-toggle-audio" class="tool-btn-sm" aria-pressed="false" title="Toggle click audio (M)">
+                  <span>Audio</span>
+                  <kbd>M</kbd>
+                </button>
+                <button type="button" id="btn-speed" class="tool-btn-sm mono-btn" title="Cycle playback speed (S)">
+                  <span id="speed-label">1×</span>
+                  <kbd>S</kbd>
+                </button>
+                <span class="track-hint muted" id="track-hint">Drag to fling · Space to interrupt</span>
+              </div>
+              <div class="track-actions">
+                <span class="target-readout" id="target-readout">Target 1.00</span>
+                <button type="button" id="btn-trigger" class="trigger-btn">
+                  <span id="trigger-label">Trigger</span>
+                  <kbd>Space</kbd>
+                </button>
+              </div>
+            </div>
+            <div class="canvas-wrap track-canvas-wrap">
+              <canvas id="track-canvas" aria-label="Interactive spring preview track. Click to trigger or drag specimen horizontally to fling."></canvas>
+            </div>
+          </div>
+
+          <!-- Dual Scopes -->
+          <div class="scopes-grid" id="scopes-grid">
+            <div class="panel-card scope-card">
+              <div class="card-bar">
+                <span class="card-label">Displacement <span class="mono muted">x(t)</span></span>
+                <span class="card-meta mono" id="disp-meta">0.00–0.85s</span>
+              </div>
+              <div class="canvas-wrap scope-canvas-wrap">
+                <canvas id="displacement-canvas" aria-label="Displacement over time graph. Drag horizontally to scrub playback time."></canvas>
+              </div>
+            </div>
+
+            <div class="panel-card scope-card">
+              <div class="card-bar">
+                <span class="card-label">Phase space <span class="mono muted">(x, v)</span></span>
+                <span class="card-meta" id="phase-meta">Attractor</span>
+              </div>
+              <div class="canvas-wrap scope-canvas-wrap">
+                <canvas id="phase-canvas" aria-label="Phase space trajectory showing position versus velocity and live interruption trail."></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Telemetry Strip -->
+          <div class="telemetry-strip" role="region" aria-label="Spring metrics">
+            <div class="metric-cell">
+              <span class="metric-label">Settling (1%)</span>
+              <span class="metric-value mono" id="metric-settling">564 ms</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Peak overshoot</span>
+              <span class="metric-value mono" id="metric-overshoot">+3.84%</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Peak velocity</span>
+              <span class="metric-value mono" id="metric-velocity">6.75 u/s</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Half-life decay</span>
+              <span class="metric-value mono" id="metric-halflife">64 ms</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Crossings</span>
+              <span class="metric-value mono" id="metric-crossings">1 detent</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- REVERSE-ENGINEER VIEW -->
+        <section id="panel-reverse" class="mode-panel" role="tabpanel" aria-labelledby="tab-reverse" hidden>
+          <div class="view-header">
+            <div>
+              <h2 class="curve-heading">Reverse-engineer video</h2>
+              <p class="view-sub">Drop a short recording of a single moving element to fit its exact spring locally in your browser.</p>
+            </div>
+            <div class="axis-group" role="group" aria-label="Tracking axis">
+              <button type="button" class="seg-btn-sm active" data-axis="auto" aria-pressed="true">Auto</button>
+              <button type="button" class="seg-btn-sm" data-axis="x" aria-pressed="false">X axis</button>
+              <button type="button" class="seg-btn-sm" data-axis="y" aria-pressed="false">Y axis</button>
+            </div>
+          </div>
+
+          <div class="reverse-dropzone" id="reverse-dropzone">
+            <input type="file" id="video-file-input" accept="video/*,.mov,.mp4,.m4v,.webm" class="visually-hidden">
+            <div class="dropzone-inner">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M10 9.2L15.2 12 10 14.8V9.2Z" fill="currentColor"/>
+              </svg>
+              <div>
+                <strong>Drop a screen recording (.mov, .mp4, .webm)</strong>
+                <p class="muted">Processed 100% locally. Nothing is uploaded to a server.</p>
+              </div>
+              <button type="button" id="btn-choose-video" class="secondary-btn">Choose video</button>
+            </div>
+            <div class="sample-chips" id="sample-chips">
+              <span class="chip-label">Try a demo clip:</span>
+            </div>
+          </div>
+
+          <div id="reverse-progress-wrap" class="progress-bar-wrap" hidden>
+            <span id="reverse-progress-label" class="muted">Decoding frames…</span>
+            <progress id="reverse-progress" max="100" value="0"></progress>
+          </div>
+
+          <div id="reverse-error" class="inline-error" role="alert" hidden></div>
+
+          <div id="reverse-results" class="reverse-results" hidden>
+            <div class="reverse-grid">
+              <div class="panel-card">
+                <div class="card-bar">
+                  <span class="card-label" id="rev-clip-title">Tracked frame</span>
+                  <span class="card-meta mono" id="rev-clip-meta">60 fps</span>
+                </div>
+                <div class="monitor-frame">
+                  <canvas id="rev-frame-canvas" aria-label="Peak frame from analyzed video with tracked centroid crosshair."></canvas>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-bar">
+                  <span class="card-label">Recovered spring fit</span>
+                  <span class="card-meta mono" id="rev-fit-legend">● tracked  — fitted</span>
+                </div>
+                <div class="canvas-wrap rev-plot-wrap">
+                  <canvas id="rev-plot-canvas" aria-label="Tracked motion samples overlaid with fitted analytical spring curve."></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="metric-cell">
+                <span class="metric-label">Fit quality (R²)</span>
+                <span class="metric-value mono" id="rev-r2">0.9999</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">RMSE error</span>
+                <span class="metric-value mono" id="rev-rmse">0.0006</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">Duration</span>
+                <span class="metric-value mono" id="rev-dur">0.48 s</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">Bounce</span>
+                <span class="metric-value mono" id="rev-bnc">+0.22</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">Axis / time</span>
+                <span class="metric-value mono" id="rev-axis">X · 18 ms</span>
+              </div>
+            </div>
+
+            <div class="reverse-bottom">
+              <div class="panel-card rev-code-card">
+                <div class="card-bar">
+                  <span class="card-label">Recovered SwiftUI</span>
+                  <button type="button" id="btn-rev-copy" class="text-btn">Copy</button>
+                </div>
+                <pre class="code-surface"><code id="rev-code-output"></code></pre>
+              </div>
+              <div class="reverse-actions">
+                <button type="button" id="btn-rev-load-a" class="primary-btn">Load into Bench A</button>
+                <button type="button" id="btn-rev-load-b" class="secondary-btn">Compare as Ghost B</button>
+                <button type="button" id="btn-rev-save" class="secondary-btn">Save to Library</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="reverse-steps" class="reverse-steps">
+            <div class="step-item">
+              <span class="step-num mono">1</span>
+              <div>
+                <strong>Capture one element</strong>
+                <p>Record a tight crop around a sheet, drawer, or button transition with a calm background.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num mono">2</span>
+              <div>
+                <strong>Track centroid locally</strong>
+                <p>Vernier decodes frames right in your browser and traces the moving centroid along X or Y.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num mono">3</span>
+              <div>
+                <strong>Fit &amp; export</strong>
+                <p>3D Nelder-Mead recovers duration, bounce, and start offset ready for SwiftUI, CSS, or AI Spec.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LIBRARY VIEW -->
+        <section id="panel-library" class="mode-panel" role="tabpanel" aria-labelledby="tab-library" hidden>
+          <div class="view-header">
+            <div>
+              <h2 class="curve-heading">Library</h2>
+              <p class="view-sub" id="library-count-sub">12 built-in presets · stored locally in your browser.</p>
+            </div>
+            <div class="library-io">
+              <input type="file" id="library-import-input" accept="application/json,.json" class="visually-hidden">
+              <button type="button" id="btn-lib-import" class="secondary-btn">Import JSON</button>
+              <button type="button" id="btn-lib-export" class="secondary-btn">Export JSON</button>
+            </div>
+          </div>
+
+          <div class="library-controls">
+            <div class="filter-pills" role="group" aria-label="Filter curves">
+              <button type="button" class="seg-btn-sm active" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="seg-btn-sm" data-filter="builtIn" aria-pressed="false">Presets</button>
+              <button type="button" class="seg-btn-sm" data-filter="custom" aria-pressed="false">Saved</button>
+              <button type="button" class="seg-btn-sm" data-filter="extractedVideo" aria-pressed="false">Extracted</button>
+            </div>
+            <div class="search-wrap">
+              <label for="library-search" class="visually-hidden">Search curves</label>
+              <input type="search" id="library-search" class="search-input" placeholder="Search curves…" autocomplete="off">
+              <button type="button" id="btn-clear-search" class="search-clear" aria-label="Clear search" hidden>×</button>
+            </div>
+          </div>
+
+          <div id="library-grid" class="library-grid"></div>
+          <div id="library-empty" class="library-empty" hidden>
+            <p id="library-empty-text">No curves match your filter.</p>
+            <button type="button" id="btn-library-empty-action" class="secondary-btn">Clear search</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Inspector Rail -->
+      <aside class="inspector" id="inspector-panel" aria-label="Inspector">
+        <div class="inspector-section">
+          <div class="rail-header">
+            <span class="rail-title">Parameters</span>
+            <div class="rail-actions">
+              <button type="button" id="btn-reset" class="text-icon-btn" title="Reset parameters (⌥⌘R)" aria-label="Reset parameters">
+                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none">
+                  <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M3 2.5V6h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-save-curve" class="text-btn accent-link" title="Save curve to Library (⌘S)">Save</button>
+            </div>
+          </div>
+
+          <div class="segmented-full" role="group" aria-label="Parameter unit mode">
+            <button type="button" class="seg-btn-sm active" id="btn-param-perceptual" aria-pressed="true">Duration / Bounce</button>
+            <button type="button" class="seg-btn-sm" id="btn-param-physical" aria-pressed="false">k / c / m</button>
+          </div>
+
+          <div id="sliders-perceptual" class="sliders-stack">
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-duration">Duration</label>
+                <span class="slider-val mono" id="val-duration">0.42 s</span>
+              </div>
+              <input type="range" id="slider-duration" class="caliper-range" min="0.08" max="2.50" step="0.01" value="0.42">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-bounce">Bounce</label>
+                <span class="slider-val mono" id="val-bounce">+0.28</span>
+              </div>
+              <input type="range" id="slider-bounce" class="caliper-range" min="-0.60" max="0.85" step="0.01" value="0.28">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-velocity">Initial velocity</label>
+                <span class="slider-val mono" id="val-velocity">0.00 u/s</span>
+              </div>
+              <input type="range" id="slider-velocity" class="caliper-range" min="-12.0" max="12.0" step="0.1" value="0.0">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-mass">Mass</label>
+                <span class="slider-val mono" id="val-mass">1.00 kg</span>
+              </div>
+              <input type="range" id="slider-mass" class="caliper-range" min="0.20" max="5.00" step="0.05" value="1.00">
+            </div>
+          </div>
+
+          <div id="sliders-physical" class="sliders-stack" hidden>
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-stiffness">Stiffness (k)</label>
+                <span class="slider-val mono" id="val-stiffness">223.8 N/m</span>
+              </div>
+              <input type="range" id="slider-stiffness" class="caliper-range" min="10" max="1600" step="1" value="224">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-damping">Damping (c)</label>
+                <span class="slider-val mono" id="val-damping">21.5 N·s/m</span>
+              </div>
+              <input type="range" id="slider-damping" class="caliper-range" min="1" max="140" step="0.5" value="21.5">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-phys-mass">Mass (m)</label>
+                <span class="slider-val mono" id="val-phys-mass">1.00 kg</span>
+              </div>
+              <input type="range" id="slider-phys-mass" class="caliper-range" min="0.20" max="5.00" step="0.05" value="1.00">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-phys-velocity">Initial velocity</label>
+                <span class="slider-val mono" id="val-phys-velocity">0.00 u/s</span>
+              </div>
+              <input type="range" id="slider-phys-velocity" class="caliper-range" min="-12.0" max="12.0" step="0.1" value="0.0">
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-section">
+          <div class="rail-header">
+            <span class="rail-title">Derived physics</span>
+            <span class="rail-meta">SI</span>
+          </div>
+          <dl class="si-grid">
+            <div><dt>k</dt><dd class="mono" id="si-k">223.8</dd></div>
+            <div><dt>c</dt><dd class="mono" id="si-c">21.5</dd></div>
+            <div><dt>ζ</dt><dd class="mono" id="si-zeta">0.720</dd></div>
+            <div><dt>ω₀</dt><dd class="mono" id="si-omega">14.96</dd></div>
+          </dl>
+        </div>
+
+        <div class="inspector-section">
+          <div class="rail-header">
+            <span class="rail-title">Specimen</span>
+            <span class="rail-meta"><kbd>I</kbd></span>
+          </div>
+          <div class="idiom-row" role="group" aria-label="Specimen idiom">
+            <button type="button" class="idiom-btn active" data-idiom="card" aria-pressed="true">Card</button>
+            <button type="button" class="idiom-btn" data-idiom="sheet" aria-pressed="false">Sheet</button>
+            <button type="button" class="idiom-btn" data-idiom="drawer" aria-pressed="false">Drawer</button>
+            <button type="button" class="idiom-btn" data-idiom="pill" aria-pressed="false">Pill</button>
+            <button type="button" class="idiom-btn" data-idiom="pendulum" aria-pressed="false">Pendulum</button>
+          </div>
+        </div>
+
+        <div class="inspector-section export-section">
+          <div class="rail-header">
+            <span class="rail-title">Export</span>
+            <button type="button" id="btn-copy-code" class="text-btn" aria-label="Copy generated code">Copy</button>
+          </div>
+          <div class="export-tabs" role="tablist" aria-label="Export format">
+            <button type="button" role="tab" class="exp-tab active" data-format="swiftUI" aria-selected="true">SwiftUI</button>
+            <button type="button" role="tab" class="exp-tab" data-format="appKit" aria-selected="false" tabindex="-1">AppKit</button>
+            <button type="button" role="tab" class="exp-tab" data-format="cssLinear" aria-selected="false" tabindex="-1">CSS</button>
+            <button type="button" role="tab" class="exp-tab" data-format="framer" aria-selected="false" tabindex="-1">Framer</button>
+            <button type="button" role="tab" class="exp-tab" data-format="aiSpec" aria-selected="false" tabindex="-1">AI Spec</button>
+          </div>
+          <pre class="code-surface inspector-code"><code id="code-output"></code></pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Centralized Toast Announcer -->
+  <div id="toast-bar" class="toast-bar" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span id="toast-message"></span>
+    <button type="button" id="toast-undo" class="toast-action" hidden>Undo</button>
+  </div>
+
+  <!-- macOS App Download Dialog -->
+  <dialog id="dialog-mac" closedby="any" aria-labelledby="dialog-mac-title">
+    <div class="dialog-header">
+      <h1 id="dialog-mac-title">Vernier for macOS</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
+      </form>
+    </div>
+    <p class="dialog-body">
+      The native macOS desktop build adds physical Force Touch trackpad detents, procedural Core Audio clicks, hardware Metal scopes, and Finder drag-and-drop for screen recordings.
+    </p>
+    <p class="dialog-note">
+      Note: The current v1.0.0 universal build is packaged under its original project filename (<code>Escapement-1.0.0-universal.dmg</code>) and is ad-hoc signed. After dragging to Applications, <strong>right-click → Open</strong> on first launch (or run <code>xattr -cr /Applications/Escapement.app</code>).
+    </p>
+    <dl class="dialog-meta">
+      <div><dt>Requirements</dt><dd>macOS 14.0+ · Apple Silicon &amp; Intel</dd></div>
+      <div><dt>Size</dt><dd>2.6 MB (.dmg)</dd></div>
+      <div><dt>SHA-256</dt><dd class="mono hash-text">abe45769d236e63c5bc602d7fcab600d96f111d69a0a2d6dac758ec123c17375</dd></div>
+    </dl>
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" class="secondary-btn">Close</button>
+      </form>
+      <a href="https://github.com/crudeamericana/idea11/releases/download/v1.0.0/Escapement-1.0.0-universal.dmg" class="primary-btn link-btn" target="_blank" rel="noopener noreferrer" autofocus>Download .dmg</a>
+    </div>
+  </dialog>
+
+  <!-- Save Curve Dialog -->
+  <dialog id="dialog-save" closedby="any" aria-labelledby="dialog-save-title">
+    <div class="dialog-header">
+      <h1 id="dialog-save-title">Save curve</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
+      </form>
+    </div>
+    <form id="form-save-curve" method="dialog" class="dialog-form">
+      <label for="save-curve-name">Name</label>
+      <input type="text" id="save-curve-name" class="text-input" maxlength="80" required autofocus placeholder="e.g. Modal Card Snap">
+      <label for="save-curve-notes">Notes (optional)</label>
+      <input type="text" id="save-curve-notes" class="text-input" maxlength="240" placeholder="Where this spring feels best">
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close-dialog="dialog-save">Cancel</button>
+        <button type="submit" value="save" class="primary-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Rename Curve Dialog -->
+  <dialog id="dialog-rename" closedby="any" aria-labelledby="dialog-rename-title">
+    <div class="dialog-header">
+      <h1 id="dialog-rename-title">Rename curve</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
+      </form>
+    </div>
+    <form id="form-rename-curve" method="dialog" class="dialog-form">
+      <label for="rename-curve-name">Name</label>
+      <input type="text" id="rename-curve-name" class="text-input" maxlength="80" required autofocus>
+      <label for="rename-curve-notes">Notes</label>
+      <input type="text" id="rename-curve-notes" class="text-input" maxlength="240">
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close-dialog="dialog-rename">Cancel</button>
+        <button type="submit" value="save" class="primary-btn">Update</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Keyboard Shortcuts Dialog -->
+  <dialog id="dialog-shortcuts" closedby="any" aria-labelledby="dialog-shortcuts-title">
+    <div class="dialog-header">
+      <h1 id="dialog-shortcuts-title">Keyboard shortcuts</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
+      </form>
+    </div>
+    <dl class="shortcuts-list">
+      <div><dt><kbd>Space</kbd></dt><dd>Trigger, reverse, or interrupt mid-flight</dd></div>
+      <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Step playback backward or forward 1 frame</dd></div>
+      <div><dt><kbd>⇧←</kbd> / <kbd>⇧→</kbd></dt><dd>Jump backward or forward 10 frames</dd></div>
+      <div><dt><kbd>B</kbd></dt><dd>Toggle A/B comparison race</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>Toggle procedural click audio</dd></div>
+      <div><dt><kbd>S</kbd></dt><dd>Cycle playback speed (1×, 0.25×, 0.1×)</dd></div>
+      <div><dt><kbd>I</kbd></dt><dd>Cycle specimen idiom</dd></div>
+      <div><dt><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></dt><dd>Switch between Bench, Reverse, and Library</dd></div>
+      <div><dt><kbd>⌘⇧C</kbd></dt><dd>Copy active code export</dd></div>
+      <div><dt><kbd>⌘E</kbd></dt><dd>Cycle export format</dd></div>
+      <div><dt><kbd>⌘S</kbd></dt><dd>Save current curve to Library</dd></div>
+      <div><dt><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></dt><dd>Undo / Redo parameter changes</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>Open this shortcuts sheet</dd></div>
+    </dl>
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" class="primary-btn" autofocus>Done</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
