@@ -13,12 +13,24 @@ function fmt(value, digits) {
   return Number(value).toFixed(digits);
 }
 
-export function exportCode(format, name, params) {
+const IDIOM_LABELS = Object.freeze({
+  card: 'Task Card',
+  switch: 'Toggle Switch',
+  sheet: 'Modal Sheet',
+  drawer: 'Sidebar Drawer',
+  island: 'Dynamic Island',
+  popover: 'Toolbar Popover',
+  pill: 'Segmented Pill',
+  pendulum: 'Pendulum',
+});
+
+export function exportCode(format, name, params, options = {}) {
   const safeName =
     String(name || 'Custom Spring')
       .replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ')
       .replace(/\*\//g, '* /')
       .trim() || 'Custom Spring';
+  const idiomLabel = IDIOM_LABELS[options?.idiom] || 'UI element';
   const p = derivePhysical(params);
   const m = analyzeSpring(p);
 
@@ -31,6 +43,7 @@ export function exportCode(format, name, params) {
   const settleMS = Math.round(m.settlingTime * 1000);
   const overshoot = fmt(m.peakOvershootPercent, 2);
   const zeta = fmt(m.dampingRatio, 3);
+  const omega = fmt(p.omega, 2);
 
   switch (format) {
     case 'swiftUI':
@@ -91,10 +104,10 @@ export function exportCode(format, name, params) {
         `/* Vernier · ${safeName}`,
         `   max error ${errPct}% */`,
         '.motion {',
-        '  --spring: linear(',
+        '  --ease: linear(',
         ...stopLines,
         '  );',
-        `  transition: transform ${ms}ms var(--spring);`,
+        `  transition: transform ${ms}ms var(--ease);`,
         '}',
       ].join('\n');
     }
@@ -115,14 +128,16 @@ export function exportCode(format, name, params) {
     case 'aiSpec':
       return [
         `# Motion Spec: ${safeName}`,
-        `- Spring(duration: ${dur}, bounce: ${bnc})`,
-        `- SI: m=${mass} k=${k} c=${c} ζ=${zeta}`,
-        `- ${p.regime}, ${settleMS}ms, +${overshoot}%`,
-        '- Interrupt: preserve live velocity',
-        '- Reduce Motion: 120ms ease-out fade',
+        `Element: ${idiomLabel}`,
+        `SwiftUI: Spring(duration: ${dur}, bounce: ${bnc})`,
+        `Framer: { type: "spring", stiffness: ${k}, damping: ${c}, mass: ${mass}, velocity: ${vel} }`,
+        `CSS linear(): ${settleMS}ms settling · max overshoot +${overshoot}%`,
+        `Physics: ${p.regime} · ζ=${zeta} · ω₀=${omega} rad/s`,
+        'Interrupt: preserve live (x, v) velocity mid-flight',
+        'Reduce Motion: 120ms ease-out opacity fade',
       ].join('\n');
 
     default:
-      return exportCode('swiftUI', safeName, p);
+      return exportCode('swiftUI', safeName, p, options);
   }
 }

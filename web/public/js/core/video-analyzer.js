@@ -339,7 +339,13 @@ export function refitAxis(session, preferredAxis = 'auto') {
     frameCount: centroids.length,
     durationSeconds: totalDur,
     axisUsed: useHorizontal ? 'Horizontal (X)' : 'Vertical (Y)',
-    rawSamples: normalized.map((s, i) => ({ id: i, time: s.t, normalizedValue: s.y })),
+    rawSamples: normalized.map((s, i) => ({
+      id: i,
+      time: s.t,
+      normalizedValue: s.y,
+      nx: centroids[i].cx / Math.max(1, centroids[i].width),
+      ny: centroids[i].cy / Math.max(1, centroids[i].height),
+    })),
     fittedParams: clampParams({
       duration: fit.duration,
       bounce: fit.bounce,

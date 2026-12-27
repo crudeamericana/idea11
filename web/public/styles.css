@@ -524,12 +524,12 @@ kbd {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) 316px;
+  grid-template-columns: 224px minmax(0, 1fr) 332px;
   overflow: hidden;
 }
 
 .workspace-grid.sidebar-collapsed {
-  grid-template-columns: 0px minmax(0, 1fr) 316px;
+  grid-template-columns: 0px minmax(0, 1fr) 332px;
 }
 
 .workspace-grid.sidebar-collapsed .sidebar {
@@ -2189,6 +2189,8 @@ kbd {
 
 .inspector-code {
   margin: 0 12px;
+  padding: 10px 10px;
+  font-size: 10.5px;
   flex: 1;
   min-height: 196px;
   border: 1px solid var(--border);
@@ -2890,6 +2892,172 @@ dialog::backdrop {
   }
 }
 
+/* Round 5: Adversarial Human-UX Upgrade Controls */
+.stage-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.curve-feel-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compare-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.compare-group[hidden] {
+  display: none !important;
+}
+
+.compare-vs {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.compare-select {
+  appearance: auto;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 5px;
+  max-width: 152px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.compare-select:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.swap-ab-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.swap-ab-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.slider-val-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 1px 4px;
+  margin-right: -4px;
+  border-radius: 4px;
+  cursor: text;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.slider-val-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.slider-inline-input {
+  width: 72px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: var(--bg-canvas);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.sim-island-progress-bar {
+  margin-top: 3px;
+  width: 100%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.sim-island-progress-fill {
+  width: 44%;
+  height: 100%;
+  border-radius: 999px;
+  background: #30D158;
+}
+
+.sim-island-progress-fill.is-b {
+  background: #5E9BFF;
+}
+
+.sim-seg-label {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.rev-code-header {
+  padding: 5px 10px;
+}
+
+.rev-export-tabs {
+  padding: 0;
+}
+
+.paste-textarea {
+  width: 100%;
+  min-height: 116px;
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-code);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+#rev-plot-canvas {
+  cursor: crosshair;
+}
+
+@media (max-width: 600px) {
+  .curve-feel-desc {
+    white-space: normal;
+  }
+  .compare-select {
+    max-width: 122px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seg-btn,
   .icon-btn,
@@ -2904,6 +3072,9 @@ dialog::backdrop {
   .idiom-btn,
   .trigger-btn,
   .reverse-dropzone,
+  .compare-select,
+  .swap-ab-btn,
+  .slider-val-btn,
   .caliper-range::-webkit-slider-thumb {
     transition: none !important;
   }

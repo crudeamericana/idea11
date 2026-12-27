@@ -9,13 +9,21 @@ export class SpringSimulation {
   constructor({
     paramsA = DEFAULT_SPRING_A,
     paramsB = DEFAULT_SPRING_B,
+    onTrigger = null,
+    onInterrupt = null,
     onCrossing = null,
+    onSettleA = null,
+    onSettleB = null,
     onSettle = null,
     reduceMotion = false,
   } = {}) {
     this.paramsA = clampParams(paramsA);
     this.paramsB = clampParams(paramsB);
+    this.onTrigger = onTrigger;
+    this.onInterrupt = onInterrupt;
     this.onCrossing = onCrossing;
+    this.onSettleA = onSettleA;
+    this.onSettleB = onSettleB;
     this.onSettle = onSettle;
     this.reduceMotion = reduceMotion;
 
@@ -25,6 +33,8 @@ export class SpringSimulation {
     this.horizon = recommendedHorizon(this.paramsA);
     this.scrubTime = 0.0;
     this.interruptCount = 0;
+    this.crossingCountA = 0;
+    this.crossingCountB = 0;
 
     this.springA = {
       x: 0.0,
@@ -67,9 +77,11 @@ export class SpringSimulation {
     }
   }
 
-  fireFromOrigin(target = 1.0) {
+  fireFromOrigin(target = 1.0, { silent = false } = {}) {
     this.phaseTrailA = [];
     this.interruptCount = 0;
+    this.crossingCountA = 0;
+    this.crossingCountB = 0;
     this.scrubTime = 0.0;
     this.isDragging = false;
 
@@ -102,6 +114,13 @@ export class SpringSimulation {
 
     this._pushTrail(0.0, v0, false);
     this.isRunning = true;
+    if (!silent && this.onTrigger) {
+      this.onTrigger({
+        stiffness: getStiffness(this.paramsA),
+        mass: this.paramsA.mass,
+        direction: target >= 0 ? 1 : -1,
+      });
+    }
   }
 
   /**
@@ -111,10 +130,13 @@ export class SpringSimulation {
     const nextTarget = this.springA.target > 0.5 ? 0.0 : 1.0;
     if (this.springA.settled && !this.isRunning && Math.abs(this.springA.x - this.springA.target) < 0.01) {
       const startX = this.springA.target;
-      const v0A = this.paramsA.initialVelocity * (nextTarget > startX ? 1 : -1);
-      const v0B = this.paramsB.initialVelocity * (nextTarget > startX ? 1 : -1);
+      const dir = nextTarget > startX ? 1 : -1;
+      const v0A = this.paramsA.initialVelocity * dir;
+      const v0B = this.paramsB.initialVelocity * dir;
       this.phaseTrailA = [];
       this.interruptCount = 0;
+      this.crossingCountA = 0;
+      this.crossingCountB = 0;
       this.scrubTime = 0.0;
       this.springA = {
         x: startX,
@@ -140,6 +162,13 @@ export class SpringSimulation {
       }
       this._pushTrail(startX, v0A, false);
       this.isRunning = true;
+      if (this.onTrigger) {
+        this.onTrigger({
+          stiffness: getStiffness(this.paramsA),
+          mass: this.paramsA.mass,
+          direction: dir,
+        });
+      }
       return;
     }
     this.interruptTo(nextTarget);
@@ -152,6 +181,9 @@ export class SpringSimulation {
     const xB = this.springB.x;
     const vB = this.springB.v;
     const wasMoving = !this.springA.settled || Math.abs(vA) > 0.02;
+
+    this.crossingCountA = 0;
+    this.crossingCountB = 0;
 
     this.springA = {
       x: xA,
@@ -180,20 +212,37 @@ export class SpringSimulation {
     if (wasMoving) {
       this.interruptCount += 1;
       this._pushTrail(xA, vA, true);
+      if (this.onInterrupt) {
+        this.onInterrupt({
+          stiffness: getStiffness(this.paramsA),
+          velocity: vA,
+        });
+      }
+    } else if (this.onTrigger) {
+      this.onTrigger({
+        stiffness: getStiffness(this.paramsA),
+        mass: this.paramsA.mass,
+        direction: newTarget >= xA ? 1 : -1,
+      });
     }
     this.isRunning = true;
   }
 
   beginDrag(x) {
+    const clampedX = Math.max(-0.25, Math.min(1.25, x));
     this.isRunning = false;
     this.isDragging = true;
-    this.lastDragX = x;
+    this.lastDragX = clampedX;
     this.dragVelocity = 0.0;
-    this.springA.x = x;
+    this.springA.x = clampedX;
     this.springA.v = 0.0;
     this.springA.settled = false;
+    // Sync springB in lockstep so both A and B follow the user's hand and race fairly on fling release
+    this.springB.x = clampedX;
+    this.springB.v = 0.0;
+    this.springB.settled = false;
     this.phaseTrailA = [];
-    this._pushTrail(x, 0.0, false);
+    this._pushTrail(clampedX, 0.0, false);
   }
 
   updateDrag(x, dt) {
@@ -207,6 +256,8 @@ export class SpringSimulation {
     this.lastDragX = clampedX;
     this.springA.x = clampedX;
     this.springA.v = this.dragVelocity;
+    this.springB.x = clampedX;
+    this.springB.v = this.dragVelocity;
     this._pushTrail(clampedX, this.dragVelocity, false);
   }
 
@@ -222,6 +273,9 @@ export class SpringSimulation {
     // Snap toward whichever end momentum + position favor
     const projected = finalX + finalV * 0.14;
     const newTarget = projected >= 0.5 ? 1.0 : 0.0;
+
+    this.crossingCountA = 0;
+    this.crossingCountB = 0;
 
     this.springA = {
       x: finalX,
@@ -249,6 +303,13 @@ export class SpringSimulation {
     this.interruptCount += 1;
     this._pushTrail(finalX, finalV, true);
     this.isRunning = true;
+    if (this.onTrigger) {
+      this.onTrigger({
+        stiffness: getStiffness(this.paramsA),
+        mass: this.paramsA.mass,
+        direction: newTarget >= finalX ? 1 : -1,
+      });
+    }
   }
 
   pause() {
@@ -371,23 +432,28 @@ export class SpringSimulation {
     const newRel = s.x - s.target;
     if (isPrimary) {
       this._pushTrail(s.x, s.v, false);
-      if (
-        ((prevRel < 0 && newRel >= 0) || (prevRel > 0 && newRel <= 0)) &&
-        Math.abs(s.v) > 0.08 &&
-        this.onCrossing
-      ) {
-        this.onCrossing({
-          stiffness: getStiffness(params),
-          velocity: s.v,
-          target: s.target,
-        });
-      }
+    }
+    if (
+      ((prevRel < 0 && newRel >= 0) || (prevRel > 0 && newRel <= 0)) &&
+      Math.abs(s.v) > 0.08 &&
+      this.onCrossing
+    ) {
+      const bounceIndex = isPrimary ? this.crossingCountA++ : this.crossingCountB++;
+      this.onCrossing({
+        stiffness: getStiffness(params),
+        velocity: s.v,
+        target: s.target,
+        isB: !isPrimary,
+        bounceIndex,
+      });
     }
 
     if (Math.abs(newRel) < 0.001 && Math.abs(s.v) < 0.005) {
       s.x = s.target;
       s.v = 0.0;
       s.settled = true;
+      if (isPrimary) this.onSettleA?.({ mass: params.mass, isB: false });
+      else this.onSettleB?.({ mass: params.mass, isB: true });
     }
   }
 

@@ -121,16 +121,31 @@ test('200 rapid mid-flight interrupts preserve exact C1 position and velocity co
   assert.ok(recommendedHorizon(DEFAULT_SPRING_A) >= 0.85);
 });
 
-test('drag-and-fling injects live velocity and scrubTo clears phase trail', () => {
-  const sim = new SpringSimulation({ paramsA: DEFAULT_SPRING_A });
+test('drag-and-fling syncs A and B in lockstep, injects live velocity, and scrubTo clears phase trail', () => {
+  const events = [];
+  const sim = new SpringSimulation({
+    paramsA: DEFAULT_SPRING_A,
+    onTrigger: () => events.push('trigger'),
+    onInterrupt: () => events.push('interrupt'),
+    onCrossing: ({ isB }) => events.push(isB ? 'crossB' : 'crossA'),
+  });
   sim.beginDrag(0.2);
+  assert.equal(sim.springA.x, 0.2);
+  assert.equal(sim.springB.x, 0.2);
   sim.updateDrag(0.35, 0.016);
   sim.updateDrag(0.55, 0.016);
+  assert.equal(sim.springB.x, sim.springA.x);
+  assert.equal(sim.springB.v, sim.springA.v);
   assert.ok(sim.dragVelocity > 1.0);
   sim.endDragFling(0.55);
   assert.equal(sim.isRunning, true);
   assert.ok(sim.springA.v0 > 1.0);
   assert.equal(sim.springA.target, 1.0);
+  assert.ok(events.includes('trigger'));
+
+  sim.advance(0.016);
+  sim.interruptTo(0.0);
+  assert.ok(events.includes('interrupt'));
 
   sim.scrubTo(0.25);
   assert.equal(sim.isRunning, false);

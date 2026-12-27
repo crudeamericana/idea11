@@ -20,6 +20,8 @@ export class ReverseEngineerView {
     this.onToast = onToast;
 
     this.axis = 'auto';
+    this.exportFormat = 'swiftUI';
+    this.scrubIndex = null;
     this.currentSession = null;
     this.currentResult = null;
     this.busy = false;
@@ -99,6 +101,7 @@ export class ReverseEngineerView {
         if (this.currentSession) {
           try {
             this.currentResult = refitAxis(this.currentSession, this.axis);
+            this.scrubIndex = null;
             this._showError(null);
             this.renderResults();
           } catch (err) {
@@ -106,6 +109,68 @@ export class ReverseEngineerView {
           }
         }
       });
+    });
+
+    // Multi-format export tabs inside Reverse results
+    const revFormatTabs = Array.from(document.querySelectorAll('[data-rev-format]'));
+    const selectRevFormat = (fmt, focusTab = false) => {
+      this.exportFormat = fmt;
+      revFormatTabs.forEach((b) => {
+        const active = b.dataset.revFormat === fmt;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+        if (active && focusTab) b.focus();
+      });
+      this._renderCode();
+    };
+    revFormatTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => selectRevFormat(btn.dataset.revFormat));
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          e.stopPropagation();
+          const dir = e.key === 'ArrowRight' ? 1 : -1;
+          const next = revFormatTabs[(idx + dir + revFormatTabs.length) % revFormatTabs.length];
+          selectRevFormat(next.dataset.revFormat, true);
+        }
+      });
+    });
+
+    // Interactive fit-plot scrubbing synced to tracked frame crosshair
+    const scrubPlot = (e) => {
+      const r = this.currentResult;
+      if (!r || !r.rawSamples || r.rawSamples.length === 0) return;
+      const rect = this.plotCanvas.getBoundingClientRect();
+      const padL = 36;
+      const padR = 16;
+      const plotW = Math.max(1, rect.width - padL - padR);
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left - padL) / plotW));
+      const targetT = frac * Math.max(0.2, r.durationSeconds);
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < r.rawSamples.length; i++) {
+        const d = Math.abs(r.rawSamples[i].time - targetT);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      if (this.scrubIndex !== bestIdx) {
+        this.scrubIndex = bestIdx;
+        this._renderPreviewFrame(r);
+        this._renderFitPlot(r);
+      }
+    };
+    this.plotCanvas.addEventListener('pointermove', scrubPlot);
+    this.plotCanvas.addEventListener('pointerdown', scrubPlot);
+    this.plotCanvas.addEventListener('pointerleave', () => {
+      if (this.scrubIndex !== null) {
+        this.scrubIndex = null;
+        if (this.currentResult) {
+          this._renderPreviewFrame(this.currentResult);
+          this._renderFitPlot(this.currentResult);
+        }
+      }
     });
 
     document.getElementById('btn-rev-load-a').addEventListener('click', () => {
@@ -125,8 +190,15 @@ export class ReverseEngineerView {
     });
     document.getElementById('btn-rev-copy').addEventListener('click', () => {
       if (this.currentResult) {
-        const code = exportCode('swiftUI', this.currentResult.clipName, this.currentResult.fittedParams);
-        this.onCopy(code, 'Copied recovered SwiftUI snippet');
+        const labels = {
+          swiftUI: 'SwiftUI',
+          appKit: 'AppKit',
+          cssLinear: 'CSS',
+          framer: 'Framer',
+          aiSpec: 'AI Spec',
+        };
+        const code = exportCode(this.exportFormat, this.currentResult.clipName, this.currentResult.fittedParams);
+        this.onCopy(code, `Copied recovered ${labels[this.exportFormat] || this.exportFormat} snippet`);
       }
     });
   }
@@ -134,6 +206,7 @@ export class ReverseEngineerView {
   async runSample(clipId) {
     if (this.busy) return;
     this.busy = true;
+    this.scrubIndex = null;
     this._showError(null);
     this._setProgress('Tracking demo clip frames…', 0.08);
     try {
@@ -155,6 +228,7 @@ export class ReverseEngineerView {
   async analyzeFile(file) {
     if (this.busy) return;
     this.busy = true;
+    this.scrubIndex = null;
     this._showError(null);
     this._setProgress(`Analyzing ${file.name}…`, 0.05);
     try {
@@ -189,6 +263,13 @@ export class ReverseEngineerView {
     this.errorBox.textContent = message;
   }
 
+  _renderCode() {
+    const r = this.currentResult;
+    if (!r) return;
+    const code = exportCode(this.exportFormat, r.clipName, r.fittedParams);
+    renderHighlightedCode(this.codeEl, code, this.exportFormat);
+  }
+
   renderResults() {
     const r = this.currentResult;
     if (!r) return;
@@ -205,9 +286,7 @@ export class ReverseEngineerView {
     document.getElementById('rev-bnc').textContent = `${bnc >= 0 ? '+' : ''}${bnc.toFixed(2)}`;
     document.getElementById('rev-axis').textContent = `${r.axisUsed.startsWith('H') ? 'X' : 'Y'} · ${Math.round(r.processingMillis)} ms`;
 
-    const code = exportCode('swiftUI', r.clipName, r.fittedParams);
-    renderHighlightedCode(this.codeEl, code, 'swiftUI');
-
+    this._renderCode();
     this._renderPreviewFrame(r);
     this._renderFitPlot(r);
   }
@@ -226,10 +305,35 @@ export class ReverseEngineerView {
     ctx.fillStyle = '#141518';
     ctx.fillRect(0, 0, width, height);
 
-    const drawCrosshair = () => {
-      if (!r.trackedCrosshair) return;
-      const cx = r.trackedCrosshair.x * width;
-      const cy = r.trackedCrosshair.y * height;
+    const drawOverlay = () => {
+      // Subtle dashed trajectory path across all tracked centroids
+      const pts = r.rawSamples?.filter((s) => Number.isFinite(s.nx) && Number.isFinite(s.ny)) || [];
+      if (pts.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const px = p.nx * width;
+          const py = p.ny * height;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      const activeSample = this.scrubIndex !== null ? r.rawSamples?.[this.scrubIndex] : null;
+      const targetPt =
+        activeSample && Number.isFinite(activeSample.nx) && Number.isFinite(activeSample.ny)
+          ? { x: activeSample.nx, y: activeSample.ny }
+          : r.trackedCrosshair;
+      if (!targetPt) return;
+
+      const cx = targetPt.x * width;
+      const cy = targetPt.y * height;
 
       ctx.strokeStyle = pal.crosshairRing;
       ctx.lineWidth = 4;
@@ -245,7 +349,7 @@ export class ReverseEngineerView {
       ctx.lineTo(cx, cy + 18);
       ctx.stroke();
 
-      ctx.strokeStyle = pal.crosshairStroke;
+      ctx.strokeStyle = this.scrubIndex !== null ? '#5E9BFF' : pal.crosshairStroke;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(cx, cy, 11, 0, Math.PI * 2);
@@ -261,17 +365,26 @@ export class ReverseEngineerView {
     };
 
     if (r.previewFrameURL) {
+      if (this._cachedFrameURL === r.previewFrameURL && this._cachedFrameImg) {
+        ctx.drawImage(this._cachedFrameImg, 0, 0, width, height);
+        drawOverlay();
+        return;
+      }
       const token = (this._frameRenderToken = (this._frameRenderToken || 0) + 1);
       const img = new Image();
       img.onload = () => {
         if (this._frameRenderToken !== token) return;
+        this._cachedFrameURL = r.previewFrameURL;
+        this._cachedFrameImg = img;
         ctx.drawImage(img, 0, 0, width, height);
-        drawCrosshair();
+        drawOverlay();
       };
       img.src = r.previewFrameURL;
     } else {
       this._frameRenderToken = (this._frameRenderToken || 0) + 1;
-      drawCrosshair();
+      this._cachedFrameURL = null;
+      this._cachedFrameImg = null;
+      drawOverlay();
     }
   }
 
@@ -329,10 +442,10 @@ export class ReverseEngineerView {
     // Tracked raw sample dots
     ctx.fillStyle = pal.curveB;
     for (let i = 0; i < r.rawSamples.length; i++) {
-      if (r.rawSamples.length > 75 && i % 2 !== 0) continue;
+      if (r.rawSamples.length > 75 && i % 2 !== 0 && i !== this.scrubIndex) continue;
       const s = r.rawSamples[i];
       ctx.beginPath();
-      ctx.arc(xAt(s.time), yAt(s.normalizedValue), 2.3, 0, Math.PI * 2);
+      ctx.arc(xAt(s.time), yAt(s.normalizedValue), i === this.scrubIndex ? 4 : 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -355,5 +468,25 @@ export class ReverseEngineerView {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+
+    // Live scrub playhead
+    if (this.scrubIndex !== null && r.rawSamples[this.scrubIndex]) {
+      const s = r.rawSamples[this.scrubIndex];
+      const sx = Math.round(xAt(s.time)) + 0.5;
+      ctx.strokeStyle = pal.curveB;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(sx, pad.top);
+      ctx.lineTo(sx, height - pad.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = pal.text;
+      ctx.font = `500 9.5px ${MONO_FONT}`;
+      ctx.textAlign = sx > width * 0.65 ? 'right' : 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`t ${Math.round(s.time * 1000)}ms · y ${s.normalizedValue.toFixed(2)}`, sx + (sx > width * 0.65 ? -6 : 6), pad.top);
+    }
   }
 }

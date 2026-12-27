@@ -197,9 +197,13 @@ function buildBayDOM(idiom, variant) {
     const art = el('span', `sim-island-art${isB ? ' is-b' : ''}`);
     art.appendChild(makeWaveformSVG());
     const meta = el('div', 'sim-island-meta');
+    const progBar = el('div', 'sim-island-progress-bar');
+    const progFill = el('div', `sim-island-progress-fill${isB ? ' is-b' : ''}`);
+    progBar.appendChild(progFill);
     meta.append(
       el('span', 'sim-island-title', 'Vernier Live'),
-      el('span', 'sim-island-sub mono', '0:42 · Spring')
+      el('span', 'sim-island-sub mono', '0:42 · Spring'),
+      progBar
     );
     const pause = el('span', 'sim-island-pause');
     pause.appendChild(makePauseSVG());
@@ -248,8 +252,11 @@ function buildBayDOM(idiom, variant) {
   const seg = el('div', 'sim-segmented');
   const thumb = el('div', `sim-pill-thumb${isB ? ' is-b' : ''}`);
   const lblDay = el('span', 'sim-seg-label', 'Day');
+  lblDay.dataset.segTarget = '0';
   const lblWeek = el('span', 'sim-seg-label', 'Week');
+  lblWeek.dataset.segTarget = '0.5';
   const lblMonth = el('span', 'sim-seg-label', 'Month');
+  lblMonth.dataset.segTarget = '1';
   seg.append(thumb, lblDay, lblWeek, lblMonth);
   const caption = el('div', 'sim-pill-caption mono', 'Showing Month');
   wrap.append(seg, caption);
@@ -257,9 +264,10 @@ function buildBayDOM(idiom, variant) {
 }
 
 export class UIStageView {
-  constructor(container, { onTrigger, onDragStart, onDragMove, onDragEnd }) {
+  constructor(container, { onTrigger, onTarget, onDragStart, onDragMove, onDragEnd }) {
     this.container = container;
     this.onTrigger = onTrigger;
+    this.onTarget = onTarget;
     this.onDragStart = onDragStart;
     this.onDragMove = onDragMove;
     this.onDragEnd = onDragEnd;
@@ -350,8 +358,11 @@ export class UIStageView {
   }
 
   _bindEvents() {
+    this.pendingSegTarget = null;
     this.container.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const segEl = e.target instanceof Element ? e.target.closest('[data-seg-target]') : null;
+      this.pendingSegTarget = segEl ? Number(segEl.dataset.segTarget) : null;
       try {
         this.container.setPointerCapture(e.pointerId);
       } catch {
@@ -397,6 +408,8 @@ export class UIStageView {
     const finish = (e) => {
       if (!this.dragging) return;
       this.dragging = false;
+      const segTarget = this.pendingSegTarget;
+      this.pendingSegTarget = null;
       this.container.classList.remove('is-dragging');
       try {
         this.container.releasePointerCapture(e.pointerId);
@@ -406,7 +419,11 @@ export class UIStageView {
       if (this.pointerMoved) {
         this.onDragEnd?.(this.lastNorm);
       } else if (e.type !== 'pointercancel') {
-        this.onTrigger?.();
+        if (segTarget !== null && Number.isFinite(segTarget) && this.onTarget) {
+          this.onTarget(segTarget);
+        } else {
+          this.onTrigger?.();
+        }
       }
     };
 

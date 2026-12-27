@@ -121,14 +121,25 @@
         <!-- BENCH VIEW -->
         <section id="panel-bench" class="mode-panel" role="tabpanel" aria-labelledby="tab-bench">
           <div class="stage-header">
-            <div class="stage-title-group">
-              <h2 class="curve-heading" id="active-curve-name">Detent Snap</h2>
-              <span id="compare-subtitle" class="compare-tag">vs Apple Smooth</span>
+            <div class="stage-header-left">
+              <div class="stage-title-group">
+                <h2 class="curve-heading" id="active-curve-name">Detent Snap</h2>
+                <span id="compare-subtitle" class="compare-group">
+                  <label for="compare-select" class="compare-vs">vs</label>
+                  <select id="compare-select" class="compare-select" aria-label="Compare Ghost B curve"></select>
+                  <button type="button" id="btn-swap-ab" class="swap-ab-btn" title="Swap A and B springs" aria-label="Swap A and B springs">
+                    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none">
+                      <path d="M2.5 5.5h10.5m0 0-2.5-2.5m2.5 2.5-2.5 2.5M13.5 10.5H3m0 0 2.5-2.5M3 10.5l2.5 2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <p id="curve-feel-desc" class="curve-feel-desc">Crisp snap with subtle tactile settle.</p>
             </div>
             <div class="stage-formula" id="stage-formula">
-              <span class="formula-item">ζ <strong id="hdr-zeta">0.720</strong> <span id="hdr-regime" class="muted">(underdamped)</span></span>
-              <span class="formula-item">ω₀ <strong id="hdr-omega">14.96</strong> rad/s</span>
-              <span class="formula-item">Overshoot <strong id="hdr-overshoot">+3.84%</strong></span>
+              <span class="formula-item" title="Damping ratio: < 1 bounces, 1.0 stops fastest without bounce, > 1 glides smoothly">ζ <strong id="hdr-zeta">0.720</strong> <span id="hdr-regime" class="muted">(underdamped)</span></span>
+              <span class="formula-item" title="Natural angular speed in radians per second — higher feels snappier">ω₀ <strong id="hdr-omega">14.96</strong> rad/s</span>
+              <span class="formula-item" title="Maximum travel past the 1.00 target before settling back">Overshoot <strong id="hdr-overshoot">+3.84%</strong></span>
             </div>
           </div>
 
@@ -140,7 +151,11 @@
                   <span>Compare</span>
                   <kbd>B</kbd>
                 </button>
-                <button type="button" id="btn-toggle-audio" class="tool-btn-sm" aria-pressed="false" title="Toggle click audio (M)">
+                <button type="button" id="btn-loop" class="tool-btn-sm" aria-pressed="false" title="Loop playback automatically (L)">
+                  <span>Loop</span>
+                  <kbd>L</kbd>
+                </button>
+                <button type="button" id="btn-toggle-audio" class="tool-btn-sm" aria-pressed="false" title="Toggle mechanical foley audio (M)">
                   <span>Audio</span>
                   <kbd>M</kbd>
                 </button>
@@ -186,7 +201,7 @@
                 <span class="card-meta mono" id="disp-meta">0.00–0.85s</span>
               </div>
               <div class="canvas-wrap scope-canvas-wrap">
-                <canvas id="displacement-canvas" role="img" aria-label="Displacement over time graph. Drag horizontally to scrub playback time."></canvas>
+                <canvas id="displacement-canvas" role="img" aria-label="Displacement over time graph. Drag the peak handle to bend the curve, or drag anywhere else to scrub playback time."></canvas>
               </div>
             </div>
 
@@ -203,23 +218,23 @@
 
           <!-- Telemetry Strip -->
           <div class="telemetry-strip" role="region" aria-label="Spring metrics">
-            <div class="metric-cell">
+            <div class="metric-cell" title="Time until motion stays within 1% of the target">
               <span class="metric-label">Settling (1%)</span>
               <span class="metric-value mono" id="metric-settling">564 ms</span>
             </div>
-            <div class="metric-cell">
+            <div class="metric-cell" title="How far past the 1.00 target the spring rebounds">
               <span class="metric-label">Peak overshoot</span>
               <span class="metric-value mono" id="metric-overshoot">+3.84%</span>
             </div>
-            <div class="metric-cell">
+            <div class="metric-cell" title="Fastest instant speed reached during travel">
               <span class="metric-label">Peak velocity</span>
               <span class="metric-value mono" id="metric-velocity">6.75 u/s</span>
             </div>
-            <div class="metric-cell">
+            <div class="metric-cell" title="Time for remaining energy envelope to drop by half">
               <span class="metric-label">Half-life decay</span>
               <span class="metric-value mono" id="metric-halflife">64 ms</span>
             </div>
-            <div class="metric-cell">
+            <div class="metric-cell" title="Number of times the spring crosses the 1.00 target line">
               <span class="metric-label">Crossings</span>
               <span class="metric-value mono" id="metric-crossings">1 detent</span>
             </div>
@@ -312,9 +327,15 @@
             </div>
 
             <div class="reverse-bottom">
-              <div class="panel-card rev-code-card">
-                <div class="card-bar">
-                  <span class="card-label">Recovered SwiftUI</span>
+              <div class="panel-card rev-code-card" id="rev-code-card">
+                <div class="card-bar rev-code-header">
+                  <div class="export-tabs rev-export-tabs" role="tablist" aria-label="Recovered code format">
+                    <button type="button" role="tab" class="exp-tab active" data-rev-format="swiftUI" aria-selected="true">SwiftUI</button>
+                    <button type="button" role="tab" class="exp-tab" data-rev-format="appKit" aria-selected="false">AppKit</button>
+                    <button type="button" role="tab" class="exp-tab" data-rev-format="cssLinear" aria-selected="false">CSS</button>
+                    <button type="button" role="tab" class="exp-tab" data-rev-format="framer" aria-selected="false">Framer</button>
+                    <button type="button" role="tab" class="exp-tab" data-rev-format="aiSpec" aria-selected="false">AI Spec</button>
+                  </div>
                   <button type="button" id="btn-rev-copy" class="text-btn">Copy</button>
                 </div>
                 <pre class="code-surface"><code id="rev-code-output"></code></pre>
@@ -400,6 +421,7 @@
                   <path d="M3 2.5V6h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </button>
+              <button type="button" id="btn-paste-spring" class="text-btn" title="Paste SwiftUI, Framer, or Core Animation spring code (⌘V)">Paste</button>
               <button type="button" id="btn-save-curve" class="text-btn accent-link" title="Save curve to Library (⌘S)">Save</button>
             </div>
           </div>
@@ -413,7 +435,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-duration">Duration</label>
-                <span class="slider-val mono" id="val-duration">0.42 s</span>
+                <button type="button" class="slider-val-btn" data-edit-param="duration" title="Click to enter exact duration"><span class="slider-val mono" id="val-duration">0.42 s</span></button>
               </div>
               <input type="range" id="slider-duration" class="caliper-range" min="0.08" max="2.50" step="0.01" value="0.42">
             </div>
@@ -421,7 +443,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-bounce">Bounce</label>
-                <span class="slider-val mono" id="val-bounce">+0.28</span>
+                <button type="button" class="slider-val-btn" data-edit-param="bounce" title="Click to enter exact bounce"><span class="slider-val mono" id="val-bounce">+0.28</span></button>
               </div>
               <input type="range" id="slider-bounce" class="caliper-range" min="-0.60" max="0.85" step="0.01" value="0.28">
             </div>
@@ -429,7 +451,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-velocity">Initial velocity</label>
-                <span class="slider-val mono" id="val-velocity">0.00 u/s</span>
+                <button type="button" class="slider-val-btn" data-edit-param="initialVelocity" title="Click to enter exact initial velocity"><span class="slider-val mono" id="val-velocity">0.00 u/s</span></button>
               </div>
               <input type="range" id="slider-velocity" class="caliper-range" min="-12.0" max="12.0" step="0.1" value="0.0">
             </div>
@@ -437,7 +459,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-mass">Mass</label>
-                <span class="slider-val mono" id="val-mass">1.00 kg</span>
+                <button type="button" class="slider-val-btn" data-edit-param="mass" title="Click to enter exact mass"><span class="slider-val mono" id="val-mass">1.00 kg</span></button>
               </div>
               <input type="range" id="slider-mass" class="caliper-range" min="0.20" max="5.00" step="0.05" value="1.00">
             </div>
@@ -447,7 +469,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-stiffness">Stiffness (k)</label>
-                <span class="slider-val mono" id="val-stiffness">223.8 N/m</span>
+                <button type="button" class="slider-val-btn" data-edit-param="stiffness" title="Click to enter exact stiffness (supports >1600)"><span class="slider-val mono" id="val-stiffness">223.8 N/m</span></button>
               </div>
               <input type="range" id="slider-stiffness" class="caliper-range" min="10" max="1600" step="1" value="224">
             </div>
@@ -455,7 +477,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-damping">Damping (c)</label>
-                <span class="slider-val mono" id="val-damping">21.5 N·s/m</span>
+                <button type="button" class="slider-val-btn" data-edit-param="damping" title="Click to enter exact damping (supports >140)"><span class="slider-val mono" id="val-damping">21.5 N·s/m</span></button>
               </div>
               <input type="range" id="slider-damping" class="caliper-range" min="1" max="140" step="0.5" value="21.5">
             </div>
@@ -463,7 +485,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-phys-mass">Mass (m)</label>
-                <span class="slider-val mono" id="val-phys-mass">1.00 kg</span>
+                <button type="button" class="slider-val-btn" data-edit-param="mass" title="Click to enter exact mass"><span class="slider-val mono" id="val-phys-mass">1.00 kg</span></button>
               </div>
               <input type="range" id="slider-phys-mass" class="caliper-range" min="0.20" max="5.00" step="0.05" value="1.00">
             </div>
@@ -471,7 +493,7 @@
             <div class="slider-field">
               <div class="slider-row">
                 <label for="slider-phys-velocity">Initial velocity</label>
-                <span class="slider-val mono" id="val-phys-velocity">0.00 u/s</span>
+                <button type="button" class="slider-val-btn" data-edit-param="initialVelocity" title="Click to enter exact initial velocity"><span class="slider-val mono" id="val-phys-velocity">0.00 u/s</span></button>
               </div>
               <input type="range" id="slider-phys-velocity" class="caliper-range" min="-12.0" max="12.0" step="0.1" value="0.0">
             </div>
@@ -582,6 +604,25 @@
     </form>
   </dialog>
 
+  <!-- Paste Spring Code Dialog -->
+  <dialog id="dialog-paste" closedby="any" aria-labelledby="dialog-paste-title">
+    <div class="dialog-header">
+      <h2 id="dialog-paste-title">Paste spring code</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close dialog">×</button>
+      </form>
+    </div>
+    <form id="form-paste-spring" class="dialog-form">
+      <label for="paste-spring-input">Paste SwiftUI, Core Animation, Framer Motion, React Spring, JSON, or AI Spec:</label>
+      <textarea id="paste-spring-input" class="paste-textarea mono" rows="5" placeholder="Spring(duration: 0.45, bounce: 0.25)&#10;or { &quot;stiffness&quot;: 320, &quot;damping&quot;: 24, &quot;mass&quot;: 1 }" required autofocus></textarea>
+      <p id="paste-spring-error" class="inline-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close-dialog="dialog-paste">Cancel</button>
+        <button type="submit" class="primary-btn">Import into Bench</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Keyboard Shortcuts Dialog -->
   <dialog id="dialog-shortcuts" closedby="any" aria-labelledby="dialog-shortcuts-title">
     <div class="dialog-header">
@@ -595,9 +636,11 @@
       <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Step playback backward or forward 1 frame</dd></div>
       <div><dt><kbd>⇧←</kbd> / <kbd>⇧→</kbd></dt><dd>Jump backward or forward 10 frames</dd></div>
       <div><dt><kbd>B</kbd></dt><dd>Toggle A/B comparison race</dd></div>
-      <div><dt><kbd>M</kbd></dt><dd>Toggle procedural click audio</dd></div>
+      <div><dt><kbd>L</kbd></dt><dd>Toggle loop playback</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>Toggle mechanical foley audio</dd></div>
       <div><dt><kbd>S</kbd></dt><dd>Cycle playback speed (1×, 0.25×, 0.1×)</dd></div>
-      <div><dt><kbd>I</kbd></dt><dd>Cycle specimen idiom</dd></div>
+      <div><dt><kbd>I</kbd></dt><dd>Cycle simulated UI preview</dd></div>
+      <div><dt><kbd>⌘V</kbd></dt><dd>Paste spring code snippet onto Bench</dd></div>
       <div><dt><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></dt><dd>Switch between Bench, Reverse, and Library</dd></div>
       <div><dt><kbd>⌘⇧C</kbd></dt><dd>Copy active code export</dd></div>
       <div><dt><kbd>⌘E</kbd></dt><dd>Cycle export format</dd></div>

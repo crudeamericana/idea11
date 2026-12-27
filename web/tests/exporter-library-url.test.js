@@ -27,6 +27,13 @@ test('all 5 export formats are strictly branded Vernier with zero Escapement lea
   }
   const appKit = exportCode('appKit', 'Test', DEFAULT_SPRING_A);
   assert.ok(appKit.includes('vernier.move'));
+  const css = exportCode('cssLinear', 'Test', DEFAULT_SPRING_A);
+  assert.ok(css.includes('--ease: linear('));
+  assert.ok(css.includes('var(--ease)'));
+  const aiSpec = exportCode('aiSpec', 'Island Pop', DEFAULT_SPRING_A, { idiom: 'island' });
+  assert.ok(aiSpec.includes('Element: Dynamic Island'));
+  assert.ok(aiSpec.includes('Framer:'));
+  assert.ok(aiSpec.includes('CSS linear():'));
 });
 
 test('highlighter preserves raw text verbatim, handles multiline block comments, and stays XSS-safe', () => {

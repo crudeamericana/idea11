@@ -4,15 +4,56 @@ import { getCanvasPalette, resizeHiDPICanvas, drawRoundedRect } from './theme.js
 const MONO_FONT = 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace';
 
 export class ScopesView {
-  constructor(dispCanvas, phaseCanvas, { onScrub }) {
+  constructor(dispCanvas, phaseCanvas, { onScrub, onCurveBendStart, onCurveBend, onCurveBendEnd }) {
     this.dispCanvas = dispCanvas;
     this.phaseCanvas = phaseCanvas;
     this.onScrub = onScrub;
+    this.onCurveBendStart = onCurveBendStart;
+    this.onCurveBend = onCurveBend;
+    this.onCurveBendEnd = onCurveBendEnd;
     this.scrubbing = false;
+    this.bending = false;
+    this.hoverHandle = false;
+    this.hoverPos = null;
     this.lastHorizon = 0.85;
+    this.lastPlot = { minY: -0.08, maxY: 1.24, width: 420, height: 210 };
+    this.bendStartHorizon = null;
+    this.bendStartPlot = null;
+    this.peakHandle = null;
+    this.lastSimulation = null;
+    this.lastCompareEnabled = true;
     this.dispPad = { left: 36, right: 16, top: 18, bottom: 26 };
 
     this._bindScrub();
+  }
+
+  _hitPeakHandle(clientX, clientY) {
+    if (!this.peakHandle) return false;
+    const rect = this.dispCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    return Math.hypot(x - this.peakHandle.x, y - this.peakHandle.y) <= 15;
+  }
+
+  _bendFromPointer(clientX, clientY) {
+    const rect = this.dispCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const pad = this.dispPad;
+    const plotW = Math.max(40, rect.width - pad.left - pad.right);
+    const plotH = Math.max(40, rect.height - pad.top - pad.bottom);
+
+    const horizon = this.bendStartHorizon ?? this.lastHorizon;
+    const tAt = ((x - pad.left) / plotW) * horizon;
+    const { minY, maxY } = this.bendStartPlot ?? this.lastPlot;
+    const ySpan = Math.max(0.5, maxY - minY);
+    const yVal = minY + (1 - (y - pad.top) / plotH) * ySpan;
+
+    // Map dragged peak coordinates smoothly to perceptual [duration, bounce]
+    const overshoot = yVal - 1.0;
+    const duration = Math.max(0.10, Math.min(2.20, tAt * 1.38));
+    const bounce = Math.max(-0.55, Math.min(0.85, overshoot <= 0.005 ? (overshoot * 2.2) : Math.sqrt(overshoot) * 1.32));
+    this.onCurveBend?.({ duration: Number(duration.toFixed(2)), bounce: Number(bounce.toFixed(2)) });
   }
 
   _bindScrub() {
@@ -26,18 +67,63 @@ export class ScopesView {
     this.dispCanvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       this.dispCanvas.setPointerCapture(e.pointerId);
+      if (this.onCurveBend && this._hitPeakHandle(e.clientX, e.clientY)) {
+        this.bending = true;
+        this.bendStartHorizon = this.lastHorizon;
+        this.bendStartPlot = { ...this.lastPlot };
+        this.dispCanvas.style.cursor = 'grabbing';
+        this.onCurveBendStart?.();
+        this._bendFromPointer(e.clientX, e.clientY);
+        return;
+      }
       this.scrubbing = true;
       scrubFromEvent(e);
     });
 
     this.dispCanvas.addEventListener('pointermove', (e) => {
-      if (!this.scrubbing) return;
-      scrubFromEvent(e);
+      const rect = this.dispCanvas.getBoundingClientRect();
+      const lx = e.clientX - rect.left;
+      const ly = e.clientY - rect.top;
+
+      if (this.bending) {
+        this._bendFromPointer(e.clientX, e.clientY);
+        return;
+      }
+      if (this.scrubbing) {
+        scrubFromEvent(e);
+        return;
+      }
+
+      const overHandle = Boolean(this.onCurveBend && this._hitPeakHandle(e.clientX, e.clientY));
+      this.hoverHandle = overHandle;
+      this.dispCanvas.style.cursor = overHandle ? 'grab' : 'ew-resize';
+      this.hoverPos = { x: lx, y: ly };
+      if (this.lastSimulation) {
+        this._renderDisplacement(this.lastSimulation, this.lastCompareEnabled);
+      }
+    });
+
+    this.dispCanvas.addEventListener('pointerleave', () => {
+      if (this.bending || this.scrubbing) return;
+      this.hoverPos = null;
+      this.hoverHandle = false;
+      this.dispCanvas.style.cursor = 'ew-resize';
+      if (this.lastSimulation) {
+        this._renderDisplacement(this.lastSimulation, this.lastCompareEnabled);
+      }
     });
 
     const end = (e) => {
-      if (!this.scrubbing) return;
-      this.scrubbing = false;
+      if (this.bending) {
+        this.bending = false;
+        this.bendStartHorizon = null;
+        this.bendStartPlot = null;
+        this.dispCanvas.style.cursor = this.hoverHandle ? 'grab' : 'ew-resize';
+        this.onCurveBendEnd?.();
+      }
+      if (this.scrubbing) {
+        this.scrubbing = false;
+      }
       try {
         this.dispCanvas.releasePointerCapture(e.pointerId);
       } catch {
@@ -50,6 +136,8 @@ export class ScopesView {
 
   render({ simulation, compareEnabled }) {
     this.lastHorizon = simulation.horizon;
+    this.lastSimulation = simulation;
+    this.lastCompareEnabled = compareEnabled;
     this._renderDisplacement(simulation, compareEnabled);
     this._renderPhase(simulation, compareEnabled);
   }
@@ -82,6 +170,7 @@ export class ScopesView {
         maxY = Math.max(maxY, s.position + 0.10);
       }
     }
+    this.lastPlot = { minY, maxY, width, height };
     const ySpan = Math.max(0.5, maxY - minY);
     const xAt = (t) => pad.left + (t / horizon) * plotW;
     const yAt = (val) => pad.top + plotH - ((val - minY) / ySpan) * plotH;
@@ -179,14 +268,30 @@ export class ScopesView {
       }
     }
 
-    // Peak overshoot pill (clamped strictly inside canvas)
-    if (metricsA.peakOvershootPercent > 0.3 && metricsA.peakOvershootTime <= horizon) {
+    // Peak overshoot pill & draggable curve-bend handle
+    const hasPeak = metricsA.peakOvershootPercent > 0.3 && metricsA.peakOvershootTime <= horizon;
+    if (hasPeak) {
       const peakX = xAt(metricsA.peakOvershootTime);
       const peakY = yAt(1.0 + metricsA.peakOvershootPercent / 100.0);
+      this.peakHandle = { x: peakX, y: peakY, duration: simulation.paramsA.duration, bounce: simulation.paramsA.bounce };
+
+      if (this.hoverHandle || this.bending) {
+        ctx.beginPath();
+        ctx.arc(peakX, peakY, 9, 0, Math.PI * 2);
+        ctx.fillStyle = pal.curveAFill;
+        ctx.fill();
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = pal.curveB;
+        ctx.stroke();
+      }
+
       ctx.beginPath();
-      ctx.arc(peakX, peakY, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = pal.curveA;
+      ctx.arc(peakX, peakY, this.bending || this.hoverHandle ? 4.4 : 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = this.bending ? pal.curveB : pal.curveA;
       ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = pal.bg;
+      ctx.stroke();
 
       const pillText = `peak +${metricsA.peakOvershootPercent.toFixed(2)}% @ ${Math.round(metricsA.peakOvershootTime * 1000)}ms`;
       ctx.font = `500 10px ${MONO_FONT}`;
@@ -194,7 +299,7 @@ export class ScopesView {
       const pw = tw + 12;
       const ph = 18;
       const boxX = Math.max(pad.left + 2, Math.min(width - pad.right - pw - 2, peakX - pw / 2));
-      const boxY = Math.max(4, peakY - ph - 8);
+      const boxY = Math.max(4, peakY - ph - 9);
       drawRoundedRect(ctx, boxX, boxY, pw, ph, 5);
       ctx.fillStyle = pal.pillBg;
       ctx.fill();
@@ -202,6 +307,26 @@ export class ScopesView {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(pillText, boxX + pw / 2, boxY + ph / 2 + 0.5);
+    } else {
+      const handleT = Math.min(horizon * 0.72, simulation.paramsA.duration * 0.65);
+      const idx = Math.min(samplesA.length - 1, Math.max(0, Math.round((handleT / horizon) * (samplesA.length - 1))));
+      const hs = samplesA[idx];
+      const hx = xAt(hs.time);
+      const hy = yAt(hs.position);
+      this.peakHandle = { x: hx, y: hy, duration: simulation.paramsA.duration, bounce: simulation.paramsA.bounce };
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, this.hoverHandle || this.bending ? 8.5 : 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.curveAFill;
+      ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = this.hoverHandle || this.bending ? pal.curveB : pal.gridStrong;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = this.bending ? pal.curveB : pal.curveA;
+      ctx.fill();
     }
 
     // Playhead scrubber line
@@ -224,6 +349,45 @@ export class ScopesView {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = pal.bg;
     ctx.stroke();
+
+    // Crisp hover inspection hairline + readout pill
+    if (this.hoverPos && !this.bending && !this.scrubbing) {
+      const hFrac = Math.max(0, Math.min(1, (this.hoverPos.x - pad.left) / plotW));
+      if (this.hoverPos.x >= pad.left && this.hoverPos.x <= width - pad.right && this.hoverPos.y >= pad.top && this.hoverPos.y <= height - pad.bottom) {
+        const hIdx = Math.min(samplesA.length - 1, Math.round(hFrac * (samplesA.length - 1)));
+        const hs = samplesA[hIdx];
+        const hx = Math.round(xAt(hs.time)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = pal.gridStrong;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, height - pad.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const vSign = hs.velocity >= 0 ? '+' : '';
+        const hLabel = this.hoverHandle
+          ? 'Drag to bend curve'
+          : `t ${Math.round(hs.time * 1000)}ms · x ${hs.position.toFixed(2)} · v ${vSign}${hs.velocity.toFixed(2)}`;
+        ctx.font = `500 9.5px ${MONO_FONT}`;
+        const hw = ctx.measureText(hLabel).width + 10;
+        const hh = 16;
+        const hbx = Math.max(pad.left + 2, Math.min(width - pad.right - hw - 2, hx - hw / 2));
+        const hby = height - pad.bottom - hh - 4;
+        drawRoundedRect(ctx, hbx, hby, hw, hh, 4);
+        ctx.fillStyle = pal.surface;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = pal.gridStrong;
+        ctx.stroke();
+        ctx.fillStyle = pal.text;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hLabel, hbx + hw / 2, hby + hh / 2 + 0.5);
+        ctx.restore();
+      }
+    }
   }
 
   _renderPhase(simulation, compareEnabled) {

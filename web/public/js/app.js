@@ -9,6 +9,7 @@ import { analyzeSpring, sampleCurve, recommendedHorizon } from './core/solver.js
 import { SpringSimulation } from './core/simulation.js';
 import { MOTION_PRESETS } from './core/presets.js';
 import { exportCode, EXPORT_FORMATS } from './core/exporter.js';
+import { parseSpringSnippet } from './core/importer.js';
 import { renderHighlightedCode } from './core/highlighter.js';
 import { VernierAudioEngine } from './core/audio.js';
 import { LibraryStore } from './core/library.js';
@@ -31,6 +32,19 @@ function inferIdiomFromName(name) {
   return null;
 }
 
+function describeSpringFeel(params, metrics) {
+  const d = params.duration;
+  const b = params.bounce;
+  const ms = Math.round(metrics.settlingTime * 1000);
+  const speed = d < 0.25 ? 'Instant' : d < 0.42 ? 'Snappy' : d < 0.65 ? 'Balanced' : 'Calm';
+  let character = 'glides cleanly with zero overshoot';
+  if (b > 0.42) character = `very bouncy (+${metrics.peakOvershootPercent.toFixed(1)}% overshoot)`;
+  else if (b > 0.2) character = `crisp rebound (+${metrics.peakOvershootPercent.toFixed(1)}% overshoot)`;
+  else if (b > 0.04) character = `subtle tactile settle (+${metrics.peakOvershootPercent.toFixed(1)}% overshoot)`;
+  else if (b < -0.1) character = 'heavy overdamped deceleration';
+  return `${speed} · ${character} · settles in ${ms} ms`;
+}
+
 const SPEEDS = [1.0, 0.25, 0.1];
 const MAX_UNDO = 60;
 
@@ -41,6 +55,10 @@ class VernierApp {
     this.idiom = 'card';
     this.exportFormat = 'swiftUI';
     this.compareEnabled = true;
+    this.loopEnabled = false;
+    this.loopTimer = null;
+    this.sliderPreviewTimer = null;
+    this.lastScrubDetent = null;
     this.speedIndex = 0;
 
     this.activeName = 'Detent Snap';
@@ -51,6 +69,7 @@ class VernierApp {
     this.undoStack = [];
     this.redoStack = [];
     this.lastUndoSnapshot = null;
+    this.bendUndoSnapshot = null;
     this.toastTimer = null;
     this.toastUndoFn = null;
     this.toastHovered = false;
@@ -71,12 +90,25 @@ class VernierApp {
       paramsA: DEFAULT_SPRING_A,
       paramsB: DEFAULT_SPRING_B,
       reduceMotion: this.reduceMotionMQ.matches,
-      onCrossing: ({ stiffness, velocity, target }) => {
-        this.audio.playTick({ stiffness, velocity, accent: target > 0.5 });
+      onTrigger: (info) => {
+        this.audio.playTrigger(info);
+      },
+      onInterrupt: (info) => {
+        this.audio.playInterrupt(info);
+      },
+      onCrossing: (info) => {
+        if (info.isB && !this.compareEnabled) return;
+        this.audio.playCrossing(info);
+      },
+      onSettleA: (info) => {
+        this.audio.playSettle(info);
+      },
+      onSettleB: (info) => {
+        if (this.compareEnabled) this.audio.playSettle(info);
       },
       onSettle: () => {
-        this.audio.playSettle();
         this._syncLiveStatus();
+        this._scheduleLoopIfEnabled();
       },
     });
 
@@ -89,11 +121,12 @@ class VernierApp {
 
     this._syncSidebarExpandedAria();
     this.renderPresets();
+    this._renderCompareOptions();
     this.syncControlsFromParams();
     this.renderAll();
 
     if (!this.reduceMotionMQ.matches) {
-      this.simulation.fireFromOrigin(1.0);
+      this.simulation.fireFromOrigin(1.0, { silent: true });
       this._ensureLoop();
     } else {
       this.simulation.scrubTo(this.simulation.horizon);
@@ -117,6 +150,14 @@ class VernierApp {
     }
     if (decoded.idiom) this.idiom = decoded.idiom;
     if (decoded.abEnabled !== null) this.compareEnabled = decoded.abEnabled;
+  }
+
+  _maybePlayScrubTick(val) {
+    const detent = Math.round(val * 4);
+    if (this.lastScrubDetent !== detent) {
+      this.lastScrubDetent = detent;
+      this.audio.playScrubTick({ value: val });
+    }
   }
 
   _setupViews() {
@@ -158,7 +199,17 @@ class VernierApp {
 
     const stageCallbacks = {
       onTrigger: () => this.fireToggle(),
+      onTarget: (target) => {
+        this._clearLoopTimer();
+        this.audio.unlock();
+        this.simulation.interruptTo(target);
+        this._ensureLoop();
+        this._syncLiveStatus();
+        this.renderCanvases();
+      },
       onDragStart: (x) => {
+        this._clearLoopTimer();
+        this.lastScrubDetent = Math.round(x * 4);
         this.audio.unlock();
         this.simulation.beginDrag(x);
         this._syncLiveStatus();
@@ -166,9 +217,11 @@ class VernierApp {
       },
       onDragMove: (x, dt) => {
         this.simulation.updateDrag(x, dt);
+        this._maybePlayScrubTick(x);
         this.renderCanvases();
       },
       onDragEnd: (x) => {
+        this.lastScrubDetent = null;
         this.simulation.endDragFling(x);
         this._ensureLoop();
         this._syncLiveStatus();
@@ -185,10 +238,28 @@ class VernierApp {
       document.getElementById('phase-canvas'),
       {
         onScrub: (t) => {
+          this._clearLoopTimer();
           this.simulation.scrubTo(t);
+          this._maybePlayScrubTick(this.simulation.springA.x);
           this._stopLoop();
           this._syncLiveStatus();
           this.renderCanvases();
+        },
+        onCurveBendStart: () => {
+          this._clearLoopTimer();
+          this.bendUndoSnapshot = this._snapshotState();
+        },
+        onCurveBend: ({ duration, bounce }) => {
+          this.activePresetId = null;
+          this._applyParamsA({ ...this.simulation.paramsA, duration, bounce });
+        },
+        onCurveBendEnd: () => {
+          if (this.bendUndoSnapshot) {
+            this._pushUndoSnapshot(this.bendUndoSnapshot);
+            this.bendUndoSnapshot = null;
+          }
+          this.renderPresets();
+          this.fireFromOrigin();
         },
       }
     );
@@ -216,6 +287,7 @@ class VernierApp {
         this.switchMode('bench');
         this.syncControlsFromParams();
         this.renderPresets();
+        this._renderCompareOptions();
         this.renderReadoutsAndCode();
         this.fireFromOrigin();
         this.showToast(`Comparing against “${result.clipName}”`);
@@ -231,6 +303,7 @@ class VernierApp {
         });
         if (saved) {
           this.libraryView.render();
+          this._renderCompareOptions();
           if (this.store.lastError) {
             this.showToast(this.store.lastError);
           } else {
@@ -263,6 +336,7 @@ class VernierApp {
         this.switchMode('bench');
         this.syncControlsFromParams();
         this.renderPresets();
+        this._renderCompareOptions();
         this.renderReadoutsAndCode();
         this.fireFromOrigin();
         this.showToast(`Comparing vs “${curve.name}”`);
@@ -273,17 +347,26 @@ class VernierApp {
         const copy = this.store.duplicate(curve.id);
         if (copy) {
           this.libraryView.render();
+          this._renderCompareOptions();
           this.showToast(this.store.lastError || `Duplicated as “${copy.name}”`);
         }
       },
       onDelete: (curve) => {
         const removed = this.store.delete(curve.id);
         if (removed) {
+          if (this.activePresetId === removed.id) {
+            this.activePresetId = null;
+          }
+          if (this.comparePresetId === removed.id) {
+            this.comparePresetId = null;
+          }
           this.libraryView.render();
+          this._renderCompareOptions();
           this.showToast(`Deleted “${removed.name}”`, {
             undo: () => {
               this.store.restore(removed);
               this.libraryView.render();
+              this._renderCompareOptions();
               this.showToast(`Restored “${removed.name}”`);
             },
           });
@@ -328,6 +411,24 @@ class VernierApp {
     document.getElementById('btn-toggle-sidebar').addEventListener('click', () => this.toggleSidebar());
     document.getElementById('btn-toggle-inspector').addEventListener('click', () => this.toggleInspector());
     document.getElementById('btn-toggle-ab').addEventListener('click', () => this.toggleCompare());
+    document.getElementById('btn-loop').addEventListener('click', () => this.toggleLoop());
+    document.getElementById('btn-swap-ab').addEventListener('click', () => this.swapAB());
+    document.getElementById('compare-select').addEventListener('change', (e) => {
+      const id = e.target.value;
+      const all = [...MOTION_PRESETS, ...this.store.savedCurves];
+      const match = all.find((c) => c.id === id);
+      if (match) {
+        this.simulation.setParamsB(match.params);
+        this.compareName = match.name;
+        this.comparePresetId = match.id;
+        this.compareEnabled = true;
+        this.syncControlsFromParams();
+        this.renderPresets();
+        this.renderReadoutsAndCode();
+        this.fireFromOrigin();
+        this.showToast(`Comparing vs ${match.name}`);
+      }
+    });
     document.getElementById('btn-toggle-audio').addEventListener('click', () => this.toggleAudio());
     document.getElementById('btn-speed').addEventListener('click', () => this.cycleSpeed());
     document.getElementById('btn-share').addEventListener('click', () => {
@@ -338,7 +439,13 @@ class VernierApp {
     document.getElementById('btn-trigger').addEventListener('click', () => this.fireToggle());
     document.getElementById('btn-sidebar-drop').addEventListener('click', () => this.switchMode('reverse'));
     document.getElementById('btn-reset').addEventListener('click', () => this.resetParameters());
+    document.getElementById('btn-paste-spring').addEventListener('click', () => this._openPasteDialog());
     document.getElementById('btn-save-curve').addEventListener('click', () => this._openSaveDialog());
+
+    // Inline click-to-edit numeric parameter inputs (supports exact stiffness >1600 / damping >140)
+    document.querySelectorAll('[data-edit-param]').forEach((btn) => {
+      btn.addEventListener('click', () => this._openInlineParamEditor(btn));
+    });
 
     const sideDrop = document.getElementById('btn-sidebar-drop');
     sideDrop.addEventListener('dragover', (e) => e.preventDefault());
@@ -361,18 +468,19 @@ class VernierApp {
     // Perceptual sliders
     this._bindSlider('slider-duration', () => {
       this._applyParamsA({ ...this.simulation.paramsA, duration: Number(this._val('slider-duration')) });
-    });
+    }, () => this._applyParamsA({ ...this.simulation.paramsA, duration: DEFAULT_SPRING_A.duration }));
     this._bindSlider('slider-bounce', () => {
       this._applyParamsA({ ...this.simulation.paramsA, bounce: Number(this._val('slider-bounce')) });
-    });
+    }, () => this._applyParamsA({ ...this.simulation.paramsA, bounce: DEFAULT_SPRING_A.bounce }));
     this._bindSlider('slider-velocity', () => {
       this._applyParamsA({ ...this.simulation.paramsA, initialVelocity: Number(this._val('slider-velocity')) });
-    });
+    }, () => this._applyParamsA({ ...this.simulation.paramsA, initialVelocity: 0.0 }));
     this._bindSlider('slider-mass', () => {
       this._applyParamsA({ ...this.simulation.paramsA, mass: Number(this._val('slider-mass')) });
-    });
+    }, () => this._applyParamsA({ ...this.simulation.paramsA, mass: 1.0 }));
 
     // Physical sliders derive unmodified fields from true model state (never DOM-clamped neighbor sliders!)
+    const defPhys = derivePhysical(DEFAULT_SPRING_A);
     this._bindSlider('slider-stiffness', () => {
       const cur = derivePhysical(this.simulation.paramsA);
       const next = fromPhysical({
@@ -382,6 +490,9 @@ class VernierApp {
         initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
+    }, () => {
+      const cur = derivePhysical(this.simulation.paramsA);
+      this._applyParamsA(fromPhysical({ mass: cur.mass, stiffness: defPhys.stiffness, damping: cur.damping, initialVelocity: cur.initialVelocity }));
     });
     this._bindSlider('slider-damping', () => {
       const cur = derivePhysical(this.simulation.paramsA);
@@ -392,6 +503,9 @@ class VernierApp {
         initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
+    }, () => {
+      const cur = derivePhysical(this.simulation.paramsA);
+      this._applyParamsA(fromPhysical({ mass: cur.mass, stiffness: cur.stiffness, damping: defPhys.damping, initialVelocity: cur.initialVelocity }));
     });
     this._bindSlider('slider-phys-mass', () => {
       const cur = derivePhysical(this.simulation.paramsA);
@@ -402,22 +516,20 @@ class VernierApp {
         initialVelocity: cur.initialVelocity,
       });
       this._applyParamsA(next);
+    }, () => {
+      const cur = derivePhysical(this.simulation.paramsA);
+      this._applyParamsA(fromPhysical({ mass: 1.0, stiffness: cur.stiffness, damping: cur.damping, initialVelocity: cur.initialVelocity }));
     });
     this._bindSlider('slider-phys-velocity', () => {
       this._applyParamsA({ ...this.simulation.paramsA, initialVelocity: Number(this._val('slider-phys-velocity')) });
-    });
+    }, () => this._applyParamsA({ ...this.simulation.paramsA, initialVelocity: 0.0 }));
   }
 
-  _bindSlider(id, onInput) {
+  _bindSlider(id, onInput, onReset = null) {
     const el = document.getElementById(id);
     const captureUndo = () => {
       if (!this.lastUndoSnapshot) {
-        this.lastUndoSnapshot = {
-          params: { ...this.simulation.paramsA },
-          name: this.activeName,
-          presetId: this.activePresetId,
-          idiom: this.idiom,
-        };
+        this.lastUndoSnapshot = this._snapshotState();
       }
     };
     const rangeKeys = new Set([
@@ -431,8 +543,15 @@ class VernierApp {
       captureUndo();
       this.activePresetId = null;
       onInput();
+      clearTimeout(this.sliderPreviewTimer);
+      this.sliderPreviewTimer = setTimeout(() => {
+        if (this.mode === 'bench' && !this.simulation.isDragging) {
+          this.fireFromOrigin({ silent: true });
+        }
+      }, 140);
     });
     el.addEventListener('change', () => {
+      clearTimeout(this.sliderPreviewTimer);
       if (this.lastUndoSnapshot) {
         this._pushUndoSnapshot(this.lastUndoSnapshot);
         this.lastUndoSnapshot = null;
@@ -440,7 +559,17 @@ class VernierApp {
       this.renderPresets();
       this.fireFromOrigin();
     });
+    el.addEventListener('dblclick', () => {
+      if (!onReset) return;
+      clearTimeout(this.sliderPreviewTimer);
+      this._pushUndo();
+      this.activePresetId = null;
+      onReset();
+      this.renderPresets();
+      this.fireFromOrigin();
+    });
     el.addEventListener('blur', () => {
+      clearTimeout(this.sliderPreviewTimer);
       this.lastUndoSnapshot = null;
     });
   }
@@ -520,6 +649,7 @@ class VernierApp {
         this.activeName = saved.name;
         this.activePresetId = saved.id;
         this.renderPresets();
+        this._renderCompareOptions();
         this.renderReadoutsAndCode();
         this.libraryView.render();
         this.showToast(this.store.lastError || `Saved “${saved.name}” to Library`);
@@ -534,15 +664,145 @@ class VernierApp {
       if (!name || !this.renameTargetId) return;
       const updated = this.store.rename(this.renameTargetId, name, notes);
       if (updated) {
+        let needsStageRefresh = false;
         if (this.activePresetId === updated.id) {
           this.activeName = updated.name;
           this.renderReadoutsAndCode();
+          needsStageRefresh = true;
         }
+        if (this.comparePresetId === updated.id) {
+          this.compareName = updated.name;
+          needsStageRefresh = true;
+        }
+        if (needsStageRefresh) this.renderCanvases();
+        this._renderCompareOptions();
         this.libraryView.render();
         this.showToast(this.store.lastError || `Renamed to “${updated.name}”`);
       }
       document.getElementById('dialog-rename').close();
     });
+
+    document.getElementById('form-paste-spring').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = document.getElementById('paste-spring-input').value;
+      const errEl = document.getElementById('paste-spring-error');
+      const ok = this._importSnippet(raw);
+      if (!ok) {
+        errEl.hidden = false;
+        errEl.textContent = 'No recognized spring parameters found. Try SwiftUI Spring(duration:bounce:), Framer { stiffness, damping }, or JSON.';
+        return;
+      }
+      errEl.hidden = true;
+      errEl.textContent = '';
+      document.getElementById('dialog-paste').close();
+    });
+  }
+
+  _openPasteDialog() {
+    const errEl = document.getElementById('paste-spring-error');
+    const ta = document.getElementById('paste-spring-input');
+    errEl.hidden = true;
+    errEl.textContent = '';
+    document.getElementById('dialog-paste').showModal();
+    ta.focus();
+    ta.select();
+  }
+
+  _importSnippet(rawText) {
+    const parsed = parseSpringSnippet(rawText);
+    if (!parsed) return false;
+    this._pushUndo();
+    this.simulation.setParamsA(parsed.params);
+    this.activeName = parsed.name || `Imported (${parsed.sourceLabel})`;
+    this.activePresetId = null;
+    const inferred = inferIdiomFromName(this.activeName);
+    if (inferred) this.idiom = inferred;
+    this.syncControlsFromParams();
+    this.renderPresets();
+    this.renderReadoutsAndCode();
+    this.fireFromOrigin();
+    this.showToast(
+      parsed.name
+        ? `Imported “${parsed.name}” (${parsed.sourceLabel})`
+        : `Imported ${parsed.sourceLabel}`
+    );
+    return true;
+  }
+
+  _openInlineParamEditor(btn) {
+    if (btn.querySelector('input')) return;
+    const paramKey = btn.dataset.editParam;
+    const span = btn.querySelector('.slider-val');
+    if (!span) return;
+    const cur = derivePhysical(this.simulation.paramsA);
+    let currentNum = 0;
+    if (paramKey === 'duration') currentNum = cur.duration;
+    else if (paramKey === 'bounce') currentNum = cur.bounce;
+    else if (paramKey === 'mass') currentNum = cur.mass;
+    else if (paramKey === 'initialVelocity') currentNum = cur.initialVelocity;
+    else if (paramKey === 'stiffness') currentNum = cur.stiffness;
+    else if (paramKey === 'damping') currentNum = cur.damping;
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = 'any';
+    input.className = 'slider-inline-input';
+    input.value = paramKey === 'stiffness' || paramKey === 'damping'
+      ? currentNum.toFixed(1)
+      : currentNum.toFixed(2);
+    input.setAttribute('aria-label', `Exact ${paramKey} value`);
+
+    span.hidden = true;
+    btn.appendChild(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const cleanup = (commit, restoreFocus = false) => {
+      if (finished) return;
+      finished = true;
+      const raw = input.value.trim();
+      const val = raw === '' ? NaN : Number(raw);
+      input.remove();
+      span.hidden = false;
+      if (restoreFocus) btn.focus();
+      if (!commit || raw === '' || !Number.isFinite(val)) return;
+
+      const c = derivePhysical(this.simulation.paramsA);
+      let nextParams = null;
+      if (paramKey === 'stiffness' && val > 0) {
+        nextParams = fromPhysical({ mass: c.mass, stiffness: Math.min(8000, val), damping: c.damping, initialVelocity: c.initialVelocity });
+      } else if (paramKey === 'damping' && val > 0) {
+        nextParams = fromPhysical({ mass: c.mass, stiffness: c.stiffness, damping: Math.min(500, val), initialVelocity: c.initialVelocity });
+      } else if (paramKey === 'duration') {
+        nextParams = { ...this.simulation.paramsA, duration: val };
+      } else if (paramKey === 'bounce') {
+        nextParams = { ...this.simulation.paramsA, bounce: val };
+      } else if (paramKey === 'mass') {
+        nextParams = { ...this.simulation.paramsA, mass: val };
+      } else if (paramKey === 'initialVelocity') {
+        nextParams = { ...this.simulation.paramsA, initialVelocity: val };
+      }
+      if (!nextParams) return;
+
+      this._pushUndo();
+      this.activePresetId = null;
+      this._applyParamsA(nextParams);
+      this.renderPresets();
+      this.fireFromOrigin();
+    };
+
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        cleanup(true, true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cleanup(false, true);
+      }
+    });
+    input.addEventListener('blur', () => cleanup(true, false));
   }
 
   _openSaveDialog() {
@@ -616,6 +876,7 @@ class VernierApp {
       const reduced = this.reduceMotionMQ.matches;
       this.simulation.setReduceMotion(reduced);
       this.audio.setReduceMotion(reduced);
+      if (reduced) this._clearLoopTimer();
       this._syncLiveStatus();
       this.renderCanvases();
     });
@@ -716,6 +977,8 @@ class VernierApp {
         this.renderCanvases();
       } else if (key === 'b') {
         this.toggleCompare();
+      } else if (key === 'l') {
+        this.toggleLoop();
       } else if (key === 'm') {
         this.toggleAudio();
       } else if (key === 's') {
@@ -724,6 +987,116 @@ class VernierApp {
         this.cycleIdiom();
       }
     });
+
+    // Global paste on Bench: instantly imports any SwiftUI / Framer / CA / JSON spring snippet
+    document.addEventListener('paste', (e) => {
+      if (this.mode !== 'bench') return;
+      if (document.querySelector('dialog[open]')) return;
+      const target = e.target;
+      const inEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable;
+      if (inEditable) return;
+      const text = e.clipboardData?.getData('text/plain');
+      if (!text) return;
+      if (this._importSnippet(text)) {
+        e.preventDefault();
+      }
+    });
+  }
+
+  _clearLoopTimer() {
+    if (this.loopTimer !== null) {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = null;
+    }
+  }
+
+  _scheduleLoopIfEnabled() {
+    this._clearLoopTimer();
+    if (!this.loopEnabled || this.mode !== 'bench' || this.simulation.reduceMotion || this.simulation.isDragging) {
+      return;
+    }
+    this.loopTimer = setTimeout(() => {
+      this.loopTimer = null;
+      if (this.loopEnabled && this.mode === 'bench' && !this.simulation.reduceMotion && !this.simulation.isDragging) {
+        this.fireToggle();
+      }
+    }, 480);
+  }
+
+  toggleLoop() {
+    this.loopEnabled = !this.loopEnabled;
+    const btn = document.getElementById('btn-loop');
+    if (btn) btn.setAttribute('aria-pressed', String(this.loopEnabled));
+    if (this.loopEnabled) {
+      this.showToast('Loop playback on');
+      if (!this.simulation.isRunning && this.mode === 'bench' && !this.simulation.reduceMotion) {
+        this._scheduleLoopIfEnabled();
+      }
+    } else {
+      this._clearLoopTimer();
+      this.showToast('Loop playback off');
+    }
+  }
+
+  swapAB() {
+    this._pushUndo();
+    const prevA = { ...this.simulation.paramsA };
+    const prevNameA = this.activeName;
+    const prevIdA = this.activePresetId;
+    this.simulation.setParamsA(this.simulation.paramsB);
+    this.simulation.setParamsB(prevA);
+    this.activeName = this.compareName;
+    this.activePresetId = this.comparePresetId;
+    this.compareName = prevNameA;
+    this.comparePresetId = prevIdA;
+    this.compareEnabled = true;
+    this.syncControlsFromParams();
+    this.renderPresets();
+    this._renderCompareOptions();
+    this.renderReadoutsAndCode();
+    this.fireFromOrigin();
+    this.showToast(`Swapped A ↔ B (${this.activeName} vs ${this.compareName})`);
+  }
+
+  _renderCompareOptions() {
+    const sel = document.getElementById('compare-select');
+    if (!sel) return;
+    const frag = document.createDocumentFragment();
+    const grpPresets = document.createElement('optgroup');
+    grpPresets.label = 'Presets';
+    for (const p of MOTION_PRESETS) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      grpPresets.appendChild(opt);
+    }
+    frag.appendChild(grpPresets);
+
+    if (this.store.savedCurves.length > 0) {
+      const grpSaved = document.createElement('optgroup');
+      grpSaved.label = 'Saved Library';
+      for (const c of this.store.savedCurves) {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        grpSaved.appendChild(opt);
+      }
+      frag.appendChild(grpSaved);
+    }
+
+    if (!this.comparePresetId) {
+      const opt = document.createElement('option');
+      opt.value = '__custom__';
+      opt.textContent = this.compareName || 'Custom B';
+      frag.appendChild(opt);
+    }
+
+    sel.replaceChildren(frag);
+    sel.value = this.comparePresetId || '__custom__';
   }
 
   _setupResize() {
@@ -750,6 +1123,7 @@ class VernierApp {
   }
 
   switchMode(mode) {
+    clearTimeout(this.sliderPreviewTimer);
     this.mode = mode;
     document.querySelectorAll('[data-mode]').forEach((tab) => {
       const active = tab.dataset.mode === mode;
@@ -774,13 +1148,20 @@ class VernierApp {
     document.title = titleMap[mode] || titleMap.bench;
 
     if (mode === 'bench') {
-      requestAnimationFrame(() => this.renderCanvases());
+      requestAnimationFrame(() => {
+        this.renderCanvases();
+        if (this.loopEnabled && !this.simulation.isRunning && !this.simulation.reduceMotion) {
+          this._scheduleLoopIfEnabled();
+        }
+      });
     } else if (mode === 'reverse') {
+      this._clearLoopTimer();
       this._stopLoop();
       this.simulation.pause();
       this._syncLiveStatus();
       requestAnimationFrame(() => this.reverseView.refreshTheme());
     } else if (mode === 'library') {
+      this._clearLoopTimer();
       this._stopLoop();
       this.simulation.pause();
       this._syncLiveStatus();
@@ -817,10 +1198,10 @@ class VernierApp {
     this.audio.setEnabled(next);
     document.getElementById('btn-toggle-audio').setAttribute('aria-pressed', String(next));
     if (next) {
-      this.audio.playTick({ stiffness: 280, velocity: 3, accent: true });
-      this.showToast('Audio clicks enabled');
+      this.audio.playTrigger({ stiffness: 280, mass: 1.0, direction: 1 });
+      this.showToast('Mechanical foley enabled');
     } else {
-      this.showToast('Audio clicks muted');
+      this.showToast('Audio muted');
     }
   }
 
@@ -856,7 +1237,11 @@ class VernierApp {
       btn.setAttribute('aria-pressed', String(active));
     });
     this.renderReadoutsAndCode();
-    this.renderCanvases();
+    if (!this.simulation.reduceMotion && this.mode === 'bench') {
+      this.fireFromOrigin();
+    } else {
+      this.renderCanvases();
+    }
   }
 
   cycleIdiom() {
@@ -887,6 +1272,7 @@ class VernierApp {
   }
 
   fireToggle() {
+    this._clearLoopTimer();
     this.audio.unlock();
     this.simulation.fireToggle();
     this._ensureLoop();
@@ -894,9 +1280,11 @@ class VernierApp {
     this.renderCanvases();
   }
 
-  fireFromOrigin() {
+  fireFromOrigin({ silent = false } = {}) {
+    clearTimeout(this.sliderPreviewTimer);
+    this._clearLoopTimer();
     this.audio.unlock();
-    this.simulation.fireFromOrigin(1.0);
+    this.simulation.fireFromOrigin(1.0, { silent });
     this._ensureLoop();
     this._syncLiveStatus();
     this.renderCanvases();
@@ -914,13 +1302,40 @@ class VernierApp {
     this.showToast('Reset to Detent Snap');
   }
 
-  _pushUndo() {
-    this._pushUndoSnapshot({
+  _snapshotState() {
+    return {
       params: { ...this.simulation.paramsA },
       name: this.activeName,
       presetId: this.activePresetId,
       idiom: this.idiom,
-    });
+      paramsB: { ...this.simulation.paramsB },
+      compareName: this.compareName,
+      comparePresetId: this.comparePresetId,
+    };
+  }
+
+  _restoreSnapshot(snap) {
+    this.simulation.setParamsA(snap.params);
+    this.activeName = snap.name;
+    this.activePresetId = snap.presetId;
+    if (snap.idiom && VALID_IDIOMS.includes(snap.idiom)) this.idiom = snap.idiom;
+    if (snap.paramsB) {
+      this.simulation.setParamsB(snap.paramsB);
+      this.compareName = snap.compareName ?? this.compareName;
+      const candidateId = snap.comparePresetId ?? null;
+      const exists =
+        !candidateId ||
+        MOTION_PRESETS.some((p) => p.id === candidateId) ||
+        this.store.savedCurves.some((c) => c.id === candidateId);
+      this.comparePresetId = exists ? candidateId : null;
+    }
+    this.syncControlsFromParams();
+    this._renderCompareOptions();
+    this.renderAll();
+  }
+
+  _pushUndo() {
+    this._pushUndoSnapshot(this._snapshotState());
   }
 
   _pushUndoSnapshot(snap) {
@@ -931,37 +1346,17 @@ class VernierApp {
 
   undo() {
     if (this.undoStack.length === 0) return;
-    this.redoStack.push({
-      params: { ...this.simulation.paramsA },
-      name: this.activeName,
-      presetId: this.activePresetId,
-      idiom: this.idiom,
-    });
+    this.redoStack.push(this._snapshotState());
     const prev = this.undoStack.pop();
-    this.simulation.setParamsA(prev.params);
-    this.activeName = prev.name;
-    this.activePresetId = prev.presetId;
-    if (prev.idiom && VALID_IDIOMS.includes(prev.idiom)) this.idiom = prev.idiom;
-    this.syncControlsFromParams();
-    this.renderAll();
+    this._restoreSnapshot(prev);
     this.showToast('Undid change');
   }
 
   redo() {
     if (this.redoStack.length === 0) return;
-    this.undoStack.push({
-      params: { ...this.simulation.paramsA },
-      name: this.activeName,
-      presetId: this.activePresetId,
-      idiom: this.idiom,
-    });
+    this.undoStack.push(this._snapshotState());
     const next = this.redoStack.pop();
-    this.simulation.setParamsA(next.params);
-    this.activeName = next.name;
-    this.activePresetId = next.presetId;
-    if (next.idiom && VALID_IDIOMS.includes(next.idiom)) this.idiom = next.idiom;
-    this.syncControlsFromParams();
-    this.renderAll();
+    this._restoreSnapshot(next);
     this.showToast('Redid change');
   }
 
@@ -1076,6 +1471,7 @@ class VernierApp {
           this.compareEnabled = true;
           this.syncControlsFromParams();
           this.renderPresets();
+          this._renderCompareOptions();
           this.renderReadoutsAndCode();
           this.fireFromOrigin();
           this.showToast(`Comparing vs ${preset.name}`);
@@ -1141,7 +1537,22 @@ class VernierApp {
     const m = analyzeSpring(p);
 
     document.getElementById('active-curve-name').textContent = this.activeName;
-    document.getElementById('compare-subtitle').textContent = `vs ${this.compareName}`;
+    const feelEl = document.getElementById('curve-feel-desc');
+    if (feelEl) {
+      const preset = this.activePresetId ? MOTION_PRESETS.find((pr) => pr.id === this.activePresetId) : null;
+      feelEl.textContent = preset?.notes || describeSpringFeel(p, m);
+    }
+    const sel = document.getElementById('compare-select');
+    if (sel) {
+      const desired = this.comparePresetId || '__custom__';
+      if (sel.value !== desired) {
+        if (![...sel.options].some((o) => o.value === desired)) {
+          this._renderCompareOptions();
+        } else {
+          sel.value = desired;
+        }
+      }
+    }
 
     document.getElementById('hdr-zeta').textContent = m.dampingRatio.toFixed(3);
     document.getElementById('hdr-regime').textContent = `(${p.regime})`;
@@ -1166,7 +1577,7 @@ class VernierApp {
         ? `Target ${this.simulation.springA.target > 0.5 ? '+35°' : '−35°'}`
         : `Target ${this.simulation.springA.target.toFixed(2)}`;
 
-    const code = exportCode(this.exportFormat, this.activeName, this.simulation.paramsA);
+    const code = exportCode(this.exportFormat, this.activeName, this.simulation.paramsA, { idiom: this.idiom });
     renderHighlightedCode(document.getElementById('code-output'), code, this.exportFormat);
   }
 
@@ -1216,13 +1627,14 @@ class VernierApp {
 
   renderAll() {
     this.renderPresets();
+    this._renderCompareOptions();
     this.renderReadoutsAndCode();
     this._syncLiveStatus();
     this.renderCanvases();
   }
 
   copyActiveCode() {
-    const code = exportCode(this.exportFormat, this.activeName, this.simulation.paramsA);
+    const code = exportCode(this.exportFormat, this.activeName, this.simulation.paramsA, { idiom: this.idiom });
     const labelObj = EXPORT_FORMATS.find((f) => f.id === this.exportFormat);
     this.copyText(code, `Copied ${labelObj?.label || 'code'} snippet`);
   }
